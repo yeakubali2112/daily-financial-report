@@ -703,14 +703,7 @@
             updateSheetStatusBadge();
 
             try {
-                const [keysRes, dataRes] = await Promise.all([
-                    fetch(`${SHEETDB_URL}/keys`, { method: 'GET', cache: 'no-store' }),
-                    fetch(SHEETDB_URL, { method: 'GET', cache: 'no-store' })
-                ]);
-                if (keysRes.ok) {
-                    const keys = await keysRes.json();
-                    syncSheetKeysFromList(keys);
-                }
+                const dataRes = await fetch(SHEETDB_URL, { method: 'GET', cache: 'no-store' });
                 if (!dataRes.ok) throw new Error(`HTTP ${dataRes.status}`);
                 const rows = await dataRes.json();
                 if (Array.isArray(rows)) {
@@ -1291,20 +1284,6 @@
             }
 
             fetchFromGoogleSheet();
-
-            // Auto-sync with Google Sheet across all devices when tab is focused or every 30s
-            window.addEventListener('focus', () => {
-                if (!editingTransactionId && !editingOpeningTargetDate) {
-                    fetchFromGoogleSheet();
-                }
-            });
-            setInterval(() => {
-                const txOpen = !document.getElementById('transactionModal').classList.contains('hidden');
-                const openBalOpen = !document.getElementById('openingModal').classList.contains('hidden');
-                if (!txOpen && !openBalOpen) {
-                    fetchFromGoogleSheet();
-                }
-            }, 30000);
         };
     </script>
 </body>
