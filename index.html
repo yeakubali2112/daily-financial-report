@@ -439,6 +439,50 @@
         </div>
     </div>
 
+    <!-- ==================== EDIT OPENING BALANCE MODAL ==================== -->
+    <div id="openingModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs no-print">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+                <h3 class="text-lg font-bold text-slate-800">প্রারম্ভিক জের এডিট করুন</h3>
+                <button onclick="closeOpeningModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-200/60 transition cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+            <form id="openingForm" class="p-6 space-y-4">
+                <div>
+                    <label for="openingAmountInput" class="block text-xs font-bold text-slate-600 mb-1.5">
+                        প্রারম্ভিক জের (৳) — <span id="openingModalDateLabel" class="text-indigo-600"></span>
+                    </label>
+                    <input 
+                        type="number" 
+                        id="openingAmountInput" 
+                        required 
+                        step="any" 
+                        placeholder="0.00" 
+                        class="w-full px-3.5 py-2.5 text-base font-bold bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition"
+                    >
+                </div>
+                <div class="pt-2 flex items-center justify-end gap-2.5 border-t border-slate-100">
+                    <button 
+                        type="button" 
+                        onclick="closeOpeningModal()" 
+                        class="px-4 py-2 text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer"
+                    >
+                        বাতিল করুন
+                    </button>
+                    <button 
+                        type="submit" 
+                        class="px-5 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 active:scale-95 rounded-xl shadow-sm transition cursor-pointer"
+                    >
+                        আপডেট করুন
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- ==================== JAVASCRIPT LOGIC ==================== -->
     <script>
         const SHEETDB_URL = 'https://sheetdb.io/api/v1/ahkkz4ucfo31h';
@@ -809,7 +853,20 @@
                         ${formatDateBn(r.date)} ${tagHtml}
                     </td>
                     <td class="py-3 px-4 text-right whitespace-nowrap text-slate-700 font-medium">
-                        ${formatBDT(r.opening)}
+                        <div class="inline-flex items-center justify-end gap-1.5">
+                            <span>${formatBDT(r.opening)}</span>
+                            <button 
+                                type="button"
+                                onclick="event.stopPropagation(); openOpeningModal('${r.date}', ${r.opening})"
+                                class="no-print p-1 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-md transition cursor-pointer"
+                                title="প্রারম্ভিক জের এডিট করুন"
+                                aria-label="প্রারম্ভিক জের এডিট করুন"
+                            >
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                                </svg>
+                            </button>
+                        </div>
                     </td>
                     <td class="py-3 px-4 text-right whitespace-nowrap text-emerald-600 font-semibold">
                         ${formatBDT(r.income)}
@@ -1134,14 +1191,51 @@
             renderTable(getActiveTransactions());
         });
 
+        let editingOpeningTargetDate = null;
+
+        function openOpeningModal(dateISO, currentOpening) {
+            editingOpeningTargetDate = dateISO;
+            document.getElementById('openingModalDateLabel').textContent = formatDateBn(dateISO);
+            document.getElementById('openingAmountInput').value = currentOpening;
+            const modal = document.getElementById('openingModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.getElementById('openingAmountInput').focus();
+            document.getElementById('openingAmountInput').select();
+        }
+
+        function closeOpeningModal() {
+            editingOpeningTargetDate = null;
+            const modal = document.getElementById('openingModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        document.getElementById('openingForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const val = parseFloat(document.getElementById('openingAmountInput').value);
+            if (Number.isNaN(val)) {
+                showToast('অনুগ্রহ করে সঠিক পরিমাণ লিখুন।', 'error');
+                return;
+            }
+            baseOpeningBalance = val - getPriorNet(editingOpeningTargetDate);
+            localStorage.setItem(STORAGE_KEYS.OPENING_BAL, String(baseOpeningBalance));
+            closeOpeningModal();
+            renderDashboard();
+        });
+
         window.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
                 closeTransactionModal();
+                closeOpeningModal();
             }
         });
 
         document.getElementById('transactionModal').addEventListener('click', function(e) {
             if (e.target === this) closeTransactionModal();
+        });
+        document.getElementById('openingModal').addEventListener('click', function(e) {
+            if (e.target === this) closeOpeningModal();
         });
 
         window.onload = function() {
