@@ -136,6 +136,20 @@
                             <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
                             <span>Google Sheet সংযুক্ত ✓</span>
                         </span>
+
+                        <!-- Today Summary Pills -->
+                        <div class="inline-flex items-center gap-1.5 bg-emerald-50 border border-emerald-200 rounded-xl px-3.5 py-1.5 text-xs sm:text-sm font-semibold text-emerald-800">
+                            <span class="text-emerald-700">মোট আয়:</span>
+                            <strong id="todayIncomePill" class="font-bold text-emerald-700">৳ ০</strong>
+                        </div>
+                        <div class="inline-flex items-center gap-1.5 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-1.5 text-xs sm:text-sm font-semibold text-rose-800">
+                            <span class="text-rose-700">মোট ব্যয়:</span>
+                            <strong id="todayExpensePill" class="font-bold text-rose-700">৳ ০</strong>
+                        </div>
+                        <div class="inline-flex items-center gap-1.5 bg-indigo-50 border border-indigo-200 rounded-xl px-3.5 py-1.5 text-xs sm:text-sm font-semibold text-indigo-800">
+                            <span class="text-indigo-700">নিট প্রবাহ:</span>
+                            <strong id="todayNetPill" class="font-bold text-indigo-700">৳ ০</strong>
+                        </div>
                     </div>
                 </div>
 
@@ -809,9 +823,29 @@
             });
         }
 
+        function updateTodayHeaderPills() {
+            const today = getTodayISO();
+            const todayTx = allTransactions.filter(tx => tx.date === today);
+            const todayIncome = todayTx.filter(tx => tx.type === 'income').reduce((s, tx) => s + (Number(tx.amount) || 0), 0);
+            const todayExpense = todayTx.filter(tx => tx.type === 'expense').reduce((s, tx) => s + (Number(tx.amount) || 0), 0);
+            const todayNet = todayIncome - todayExpense;
+
+            const incEl = document.getElementById('todayIncomePill');
+            const expEl = document.getElementById('todayExpensePill');
+            const netEl = document.getElementById('todayNetPill');
+
+            if (incEl) incEl.textContent = formatBDT(todayIncome);
+            if (expEl) expEl.textContent = formatBDT(todayExpense);
+            if (netEl) {
+                netEl.textContent = `${todayNet > 0 ? '+' : ''}${formatBDT(todayNet)}`;
+                netEl.className = `font-bold ${todayNet < 0 ? 'text-rose-700' : 'text-indigo-700'}`;
+            }
+        }
+
         // Update all Dashboard Components
         function renderDashboard() {
             const transactions = getActiveTransactions();
+            updateTodayHeaderPills();
             renderDailySummaryTable();
             renderTable(transactions);
         }
