@@ -1433,23 +1433,31 @@
                 showToast('অনুগ্রহ করে সঠিক পরিমাণ লিখুন।', 'error');
                 return;
             }
-            baseOpeningBalance = val - getPriorNet(editingOpeningTargetDate);
-            localStorage.setItem(STORAGE_KEYS.OPENING_BAL, String(baseOpeningBalance));
-            closeOpeningModal();
-            renderDashboard();
+            const nextBase = val - getPriorNet(editingOpeningTargetDate);
 
-            // Sync opening balance to Google Sheet so all devices see the exact same value
+            // Sync opening balance to Google Sheet (requires cPanel login)
             try {
                 const res = await fetch(SHEETS_API_URL, {
                     method: 'POST',
+                    credentials: 'same-origin',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         action: 'setOpening',
-                        amount: baseOpeningBalance
+                        amount: nextBase
                     })
                 });
                 const json = await res.json();
+                if (res.status === 401) {
+                    closeOpeningModal();
+                    showToast('প্রারম্ভিক জের পরিবর্তন করতে /cpanel-এ লগইন করুন।', 'error');
+                    return;
+                }
                 if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
+
+                baseOpeningBalance = nextBase;
+                localStorage.setItem(STORAGE_KEYS.OPENING_BAL, String(baseOpeningBalance));
+                closeOpeningModal();
+                renderDashboard();
             } catch (err) {
                 showToast(`প্রারম্ভিক জের Google Sheet-এ সেভ করতে সমস্যা হয়েছে: ${err.message}`, 'error');
             }

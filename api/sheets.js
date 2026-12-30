@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const { isAuthenticatedRequest } = require('./auth');
 
 const DEFAULT_SHEET_ID = '1SWdQ3BqW_bpmtDJQU-NPMLpcyvOvSJJHaHnz7VYj9jk';
 
@@ -212,6 +213,12 @@ module.exports = async function handler(req, res) {
       }
 
       if (action === 'setOpening') {
+        if (!process.env.CPANEL_PASSWORD) {
+          return res.status(503).json({ error: 'CPANEL_PASSWORD is not configured on Vercel.' });
+        }
+        if (!isAuthenticatedRequest(req)) {
+          return res.status(401).json({ error: 'Unauthorized: please login at /cpanel.' });
+        }
         const amount = Number(body.amount) || 0;
         const range = sheetRange(title, 'A1:E');
         const getRes = await fetch(
