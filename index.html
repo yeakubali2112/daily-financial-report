@@ -132,15 +132,10 @@
                             >
                         </div>
 
-                        <button 
-                            type="button"
-                            id="sheetConnectBtn"
-                            onclick="openSettingsModal()" 
-                            class="no-print inline-flex items-center gap-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl px-3.5 py-1.5 text-xs sm:text-sm font-semibold transition cursor-pointer"
-                        >
-                            <span id="sheetConnectDot" class="w-2 h-2 rounded-full bg-amber-500"></span>
-                            <span id="sheetConnectLabel">Google Sheet যুক্ত করুন</span>
-                        </button>
+                        <span class="no-print inline-flex items-center gap-2 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-xl px-3.5 py-1.5 text-xs sm:text-sm font-semibold">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                            <span>Google Sheet সংযুক্ত ✓</span>
+                        </span>
                     </div>
                 </div>
 
@@ -426,68 +421,11 @@
         </div>
     </div>
 
-    <!-- ==================== GOOGLE SHEET SETTINGS MODAL ==================== -->
-    <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs no-print">
-        <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden">
-            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
-                <h3 class="text-lg font-bold text-slate-800">Google Sheet সংযোগ সেটিংস</h3>
-                <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-200/60 transition cursor-pointer">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-                    </svg>
-                </button>
-            </div>
-            <div class="p-6 space-y-4">
-                <p class="text-sm text-slate-600 leading-relaxed">
-                    প্রতিটি নতুন লেনদেন সরাসরি আপনার <strong>Google Sheet</strong>-এ সংরক্ষণ করতে <strong>Google Apps Script Web App URL</strong>-টি নিচে বসান। বিস্তারিত নিয়মের জন্য প্রজেক্টের <code class="bg-slate-100 px-1.5 py-0.5 rounded text-xs">SETUP_GUIDE.md</code> দেখুন।
-                </p>
-
-                <div>
-                    <label for="scriptUrlInput" class="block text-xs font-bold text-slate-600 mb-1.5">Google Apps Script Web App URL</label>
-                    <input 
-                        type="url" 
-                        id="scriptUrlInput" 
-                        placeholder="https://script.google.com/macros/s/.../exec" 
-                        class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition"
-                    >
-                </div>
-
-                <div id="testConnectionResult" class="hidden px-3.5 py-2.5 rounded-xl text-xs font-semibold"></div>
-
-                <div class="pt-3 flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-100">
-                    <button 
-                        type="button" 
-                        id="testConnBtn"
-                        onclick="testGoogleSheetConnection()" 
-                        class="px-4 py-2 text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer"
-                    >
-                        সংযোগ পরীক্ষা করুন
-                    </button>
-                    <button 
-                        type="button" 
-                        onclick="resetGoogleSheetUrl()" 
-                        class="px-4 py-2 text-sm font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-xl transition cursor-pointer"
-                    >
-                        রিসেট
-                    </button>
-                    <button 
-                        type="button" 
-                        onclick="saveGoogleSheetSettings()" 
-                        class="px-5 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm transition cursor-pointer"
-                    >
-                        সংরক্ষণ করুন
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-
     <!-- ==================== JAVASCRIPT LOGIC ==================== -->
     <script>
+        const SHEETDB_URL = 'https://sheetdb.io/api/v1/lx4ao1e52cgho';
+
         const STORAGE_KEYS = {
-            SCRIPT_URL: 'dfr_google_script_url',
-            DEMO_TX: 'dfr_party_demo_transactions_v1',
-            ORG_NAME: 'dfr_org_name',
             OPENING_BAL: 'dfr_opening_balance'
         };
 
@@ -564,33 +502,10 @@
         let searchQuery = '';
         let editingTransactionId = null;
 
-        function getScriptUrl() {
-            return (localStorage.getItem(STORAGE_KEYS.SCRIPT_URL) || '').trim();
-        }
-
         function updateSheetStatusBadge() {
             const subtitle = document.getElementById('ledgerSubtitle');
-            const btn = document.getElementById('sheetConnectBtn');
-            const dot = document.getElementById('sheetConnectDot');
-            const label = document.getElementById('sheetConnectLabel');
-            const connected = Boolean(getScriptUrl());
-
             if (subtitle) {
-                subtitle.textContent = connected
-                    ? 'সরাসরি Google Sheet থেকে সকল আয় ও ব্যয়ের বিস্তারিত বিবরণ'
-                    : 'ডেমো ডাটা দেখানো হচ্ছে — Google Sheet যুক্ত করলে সব ডাটা অটো সেভ হবে';
-            }
-
-            if (btn && dot && label) {
-                if (connected) {
-                    btn.className = 'no-print inline-flex items-center gap-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl px-3.5 py-1.5 text-xs sm:text-sm font-semibold transition cursor-pointer';
-                    dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
-                    label.textContent = 'Google Sheet সংযুক্ত ✓';
-                } else {
-                    btn.className = 'no-print inline-flex items-center gap-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl px-3.5 py-1.5 text-xs sm:text-sm font-semibold transition cursor-pointer';
-                    dot.className = 'w-2 h-2 rounded-full bg-amber-500';
-                    label.textContent = 'Google Sheet যুক্ত করুন';
-                }
+                subtitle.textContent = 'সরাসরি Google Sheet-এর সাথে সংযুক্ত';
             }
         }
 
@@ -661,49 +576,31 @@
             return allTransactions.filter(tx => !tx.date || tx.date === selectedDate);
         }
 
-        function saveDemoTransactions() {
-            localStorage.setItem(STORAGE_KEYS.DEMO_TX, JSON.stringify(allTransactions));
-        }
-
         async function fetchFromGoogleSheet() {
-            const url = getScriptUrl();
             updateSheetStatusBadge();
 
-            if (!url) {
-                try {
-                    const saved = localStorage.getItem(STORAGE_KEYS.DEMO_TX);
-                    allTransactions = saved ? JSON.parse(saved) : getDefaultDemoTransactions();
-                } catch {
-                    allTransactions = getDefaultDemoTransactions();
-                }
-                syncOpeningBalanceForSelectedDate();
-                renderDashboard();
-                return;
-            }
-
-            const btn = document.getElementById('refreshSheetBtn');
-            if (btn) {
-                btn.disabled = true;
-                btn.querySelector('span').textContent = 'লোড হচ্ছে...';
-            }
-
             try {
-                const res = await fetch(`${url}?action=list`, { method: 'GET' });
-                const json = await res.json();
-                if (json.status === 'success' && Array.isArray(json.data)) {
-                    allTransactions = json.data;
+                const res = await fetch(SHEETDB_URL, { method: 'GET' });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const rows = await res.json();
+                if (Array.isArray(rows)) {
+                    allTransactions = rows
+                        .filter(r => r.party || r.amount || r.date)
+                        .map(r => ({
+                            id: String(r.id || Date.now()),
+                            date: String(r.date || ''),
+                            type: r.type === 'expense' ? 'expense' : 'income',
+                            party: String(r.party || ''),
+                            channel: String(r.channel || ''),
+                            amount: Number(r.amount) || 0
+                        }));
                     syncOpeningBalanceForSelectedDate();
                     renderDashboard();
                 } else {
-                    throw new Error(json.message || 'ডাটা লোড করা যায়নি');
+                    throw new Error('Google Sheet থেকে সঠিক ডাটা পাওয়া যায়নি');
                 }
             } catch (err) {
                 showToast(`Google Sheet থেকে ডাটা আনা যায়নি: ${err.message}`, 'error');
-            } finally {
-                if (btn) {
-                    btn.disabled = false;
-                    btn.querySelector('span').textContent = 'রিফ্রেশ';
-                }
             }
         }
 
@@ -919,7 +816,7 @@
                     <td class="py-2.5 px-4 text-center whitespace-nowrap no-print">
                         <div class="inline-flex items-center justify-center gap-1">
                             <button 
-                                onclick="editTransaction(${tx.id})" 
+                                onclick="editTransaction('${escapeHtml(tx.id)}')" 
                                 class="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition cursor-pointer"
                                 title="এডিট করুন"
                                 aria-label="লেনদেন এডিট করুন"
@@ -929,7 +826,7 @@
                                 </svg>
                             </button>
                             <button 
-                                onclick="deleteTransaction(${tx.id})" 
+                                onclick="deleteTransaction('${escapeHtml(tx.id)}')" 
                                 class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
                                 title="মুছে ফেলুন"
                                 aria-label="লেনদেন মুছে ফেলুন"
@@ -1007,10 +904,10 @@
         }
 
         function editTransaction(id) {
-            const tx = allTransactions.find(item => item.id === id);
+            const tx = allTransactions.find(item => String(item.id) === String(id));
             if (!tx) return;
 
-            editingTransactionId = id;
+            editingTransactionId = String(id);
             document.getElementById('txModalTitle').textContent = 'লেনদেন এডিট করুন';
             setSaveBtnState('idle', true);
 
@@ -1061,7 +958,7 @@
 
             const isEditing = editingTransactionId !== null;
             const txPayload = {
-                id: isEditing ? editingTransactionId : Date.now(),
+                id: isEditing ? String(editingTransactionId) : String(Date.now()),
                 date,
                 type,
                 party,
@@ -1069,146 +966,56 @@
                 amount
             };
 
-            const url = getScriptUrl();
             setSaveBtnState('loading', isEditing);
 
-            if (!url) {
-                if (isEditing) {
-                    const idx = allTransactions.findIndex(item => item.id === editingTransactionId);
-                    if (idx !== -1) allTransactions[idx] = txPayload;
-                } else {
-                    allTransactions.push(txPayload);
-                }
-                saveDemoTransactions();
-                setTimeout(() => {
-                    setSaveBtnState('success', isEditing);
-                    setTimeout(() => {
-                        closeTransactionModal();
-                        setSaveBtnState('idle', false);
-                        syncOpeningBalanceForSelectedDate();
-                        renderDashboard();
-                        showToast(isEditing ? 'লেনদেন আপডেট করা হয়েছে!' : 'নতুন লেনদেন যোগ করা হয়েছে!');
-                    }, 420);
-                }, 260);
-                return;
-            }
-
             try {
-                const res = await fetch(url, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                    body: JSON.stringify({ action: isEditing ? 'update' : 'add', ...txPayload })
-                });
-                const json = await res.json();
-                if (json.status === 'success') {
-                    setSaveBtnState('success', isEditing);
-                    await fetchFromGoogleSheet();
-                    setTimeout(() => {
-                        closeTransactionModal();
-                        setSaveBtnState('idle', false);
-                        showToast(json.message || (isEditing ? 'আপডেট হয়েছে!' : 'Google Sheet-এ সংরক্ষণ হয়েছে!'));
-                    }, 420);
+                let res;
+                if (isEditing) {
+                    res = await fetch(`${SHEETDB_URL}/id/${encodeURIComponent(txPayload.id)}`, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            data: {
+                                date: txPayload.date,
+                                type: txPayload.type,
+                                party: txPayload.party,
+                                channel: txPayload.channel,
+                                amount: txPayload.amount
+                            }
+                        })
+                    });
                 } else {
-                    throw new Error(json.message || 'সংরক্ষণ করা যায়নি');
+                    res = await fetch(SHEETDB_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ data: [txPayload] })
+                    });
                 }
+
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                setSaveBtnState('success', isEditing);
+                await fetchFromGoogleSheet();
+                setTimeout(() => {
+                    closeTransactionModal();
+                    setSaveBtnState('idle', false);
+                }, 420);
             } catch (err) {
                 setSaveBtnState('idle', isEditing);
                 showToast(`সংরক্ষণ ব্যর্থ হয়েছে: ${err.message}`, 'error');
             }
         });
 
-        // Delete Single Transaction
+        // Delete Single Transaction from Google Sheet
         async function deleteTransaction(id) {
-            const url = getScriptUrl();
-            if (!url) {
-                allTransactions = allTransactions.filter(tx => tx.id !== id);
-                saveDemoTransactions();
-                renderDashboard();
-                showToast('লেনদেনটি মুছে ফেলা হয়েছে।');
-                return;
-            }
-
             try {
-                const res = await fetch(url, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                    body: JSON.stringify({ action: 'delete', id })
+                const res = await fetch(`${SHEETDB_URL}/id/${encodeURIComponent(String(id))}`, {
+                    method: 'DELETE'
                 });
-                const json = await res.json();
-                if (json.status === 'success') {
-                    showToast(json.message || 'Google Sheet থেকে মুছে ফেলা হয়েছে।');
-                    await fetchFromGoogleSheet();
-                } else {
-                    throw new Error(json.message || 'মুছা যায়নি');
-                }
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                await fetchFromGoogleSheet();
             } catch (err) {
                 showToast(`মুছতে সমস্যা হয়েছে: ${err.message}`, 'error');
             }
-        }
-
-        // Google Sheet Settings Modal
-        function openSettingsModal() {
-            document.getElementById('scriptUrlInput').value = getScriptUrl();
-            document.getElementById('testConnectionResult').classList.add('hidden');
-            const modal = document.getElementById('settingsModal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        }
-
-        function closeSettingsModal() {
-            const modal = document.getElementById('settingsModal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        }
-
-        async function testGoogleSheetConnection() {
-            const url = document.getElementById('scriptUrlInput').value.trim();
-            const resBox = document.getElementById('testConnectionResult');
-            const btn = document.getElementById('testConnBtn');
-
-            if (!url) {
-                resBox.textContent = 'অনুগ্রহ করে আগে Web App URL-টি লিখুন।';
-                resBox.className = 'px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-rose-50 text-rose-700';
-                return;
-            }
-
-            btn.disabled = true;
-            btn.textContent = 'পরীক্ষা চলছে...';
-
-            try {
-                const res = await fetch(`${url}?action=ping`);
-                const json = await res.json();
-                if (json.status === 'ok') {
-                    resBox.textContent = '✅ সংযোগ সফল! Google Sheet প্রস্তুত আছে।';
-                    resBox.className = 'px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700';
-                } else {
-                    throw new Error(json.message || 'অজানা ত্রুটি');
-                }
-            } catch (err) {
-                resBox.textContent = `❌ সংযোগ ব্যর্থ: ${err.message}`;
-                resBox.className = 'px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-rose-50 text-rose-700';
-            } finally {
-                btn.disabled = false;
-                btn.textContent = 'সংযোগ পরীক্ষা করুন';
-            }
-        }
-
-        function resetGoogleSheetUrl() {
-            document.getElementById('scriptUrlInput').value = '';
-            document.getElementById('testConnectionResult').classList.add('hidden');
-        }
-
-        function saveGoogleSheetSettings() {
-            const url = document.getElementById('scriptUrlInput').value.trim();
-            if (url) {
-                localStorage.setItem(STORAGE_KEYS.SCRIPT_URL, url);
-                showToast('Google Sheet URL সংরক্ষণ করা হয়েছে!');
-            } else {
-                localStorage.removeItem(STORAGE_KEYS.SCRIPT_URL);
-                showToast('ডেমো মোডে ফিরে যাওয়া হয়েছে।');
-            }
-            closeSettingsModal();
-            fetchFromGoogleSheet();
         }
 
         // Event Listeners
@@ -1228,15 +1035,11 @@
         window.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
                 closeTransactionModal();
-                closeSettingsModal();
             }
         });
 
         document.getElementById('transactionModal').addEventListener('click', function(e) {
             if (e.target === this) closeTransactionModal();
-        });
-        document.getElementById('settingsModal').addEventListener('click', function(e) {
-            if (e.target === this) closeSettingsModal();
         });
 
         window.onload = function() {
