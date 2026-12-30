@@ -128,10 +128,17 @@ async function handler(req, res) {
           error: 'CPANEL_PASSWORD is not configured on Vercel.'
         });
       }
+      const expectedUsername = process.env.CPANEL_USERNAME || 'admin';
+      const username = String(body.username || '').trim();
       const password = String(body.password || '');
-      if (!password || !safeEqualText(password, process.env.CPANEL_PASSWORD)) {
+      if (
+        !username ||
+        !password ||
+        !safeEqualText(username, expectedUsername) ||
+        !safeEqualText(password, process.env.CPANEL_PASSWORD)
+      ) {
         return res.status(401).json({
-          error: 'পাসওয়ার্ড সঠিক নয়। আবার চেষ্টা করুন।'
+          error: 'ইউজারনেম বা পাসওয়ার্ড সঠিক নয়। আবার চেষ্টা করুন।'
         });
       }
 
