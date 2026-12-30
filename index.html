@@ -1,0 +1,1255 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FlyOval – Daily Financial Report</title>
+    
+    <!-- Google Fonts: Noto Sans Bengali + Inter for crystal-clear Bengali & numeric typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Tailwind Config for Custom Font -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans Bengali"', '"Inter"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Noto Sans Bengali', 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+            -webkit-font-smoothing: antialiased;
+            text-rendering: optimizeLegibility;
+        }
+
+        /* Custom subtle scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* Print-friendly styles */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 12mm;
+            }
+            body {
+                background-color: #ffffff !important;
+                color: #000000 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: flex !important;
+            }
+            .print-card {
+                box-shadow: none !important;
+                border: 1px solid #cbd5e1 !important;
+                break-inside: avoid;
+            }
+            .print-input {
+                border: none !important;
+                background: transparent !important;
+                padding: 0 !important;
+                pointer-events: none;
+            }
+            .print-table-container {
+                overflow: visible !important;
+            }
+            .print-break-inside {
+                break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-100 selection:text-indigo-800">
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 no-print pointer-events-none"></div>
+
+    <!-- Main Container -->
+    <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex-grow">
+        
+        <!-- ==================== HEADER SECTION ==================== -->
+        <header class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6 mb-6 print-card">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+                
+                <!-- Title & Logo -->
+                <div class="space-y-2">
+                    <div class="flex flex-wrap items-center gap-4">
+                        <img src="flyoval-logo.png" alt="FlyOval Logo" class="h-12 sm:h-14 w-auto object-contain shrink-0" />
+                        <div>
+                            <div class="flex flex-wrap items-center gap-2.5">
+                                <h1 class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight leading-tight">
+                                    FlyOval – Daily Financial Report
+                                </h1>
+                            </div>
+                            <p class="text-sm text-slate-500 font-medium">
+                                দৈনন্দিন আয়-ব্যয় ও নগদ প্রবাহের হিসাব
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Report Date -->
+                    <div class="flex flex-wrap items-center gap-3 pt-2">
+                        <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 focus-within:ring-2 focus-within:ring-indigo-500/30 focus-within:border-indigo-400 transition print-input">
+                            <svg class="w-4 h-4 text-slate-400 shrink-0 no-print" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                            </svg>
+                            <span class="text-xs text-slate-500 font-medium">তারিখ:</span>
+                            <input 
+                                type="date" 
+                                id="reportDateInput" 
+                                aria-label="প্রতিবেদনের তারিখ"
+                                class="bg-transparent text-sm font-semibold text-slate-800 focus:outline-none cursor-pointer print-input"
+                            >
+                        </div>
+
+                        <button 
+                            type="button"
+                            id="sheetConnectBtn"
+                            onclick="openSettingsModal()" 
+                            class="no-print inline-flex items-center gap-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl px-3.5 py-1.5 text-xs sm:text-sm font-semibold transition cursor-pointer"
+                        >
+                            <span id="sheetConnectDot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+                            <span id="sheetConnectLabel">Google Sheet যুক্ত করুন</span>
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </header>
+
+        <!-- ==================== DAILY SUMMARY & CARRY-FORWARD TABLE ==================== -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden mb-6 print-card print-break-inside">
+            <div class="p-5 border-b border-slate-200/80 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-800">দৈনিক সারাংশ ও জের</h2>
+                    <p class="text-xs text-slate-500">আজকের সমাপনী জের স্বয়ংক্রিয়ভাবে পরবর্তী দিনের প্রারম্ভিক জের হিসেবে যুক্ত হবে</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 no-print">
+                    <span class="text-xs font-bold text-slate-600">Date Range:</span>
+                    <input 
+                        type="date" 
+                        id="summaryFromDate" 
+                        aria-label="শুরুর তারিখ"
+                        class="px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-indigo-400"
+                    >
+                    <span class="text-xs text-slate-400 font-medium">থেকে</span>
+                    <input 
+                        type="date" 
+                        id="summaryToDate" 
+                        aria-label="শেষের তারিখ"
+                        class="px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-indigo-400"
+                    >
+                    <button 
+                        type="button" 
+                        onclick="resetSummaryDateRange()" 
+                        class="px-2.5 py-1.5 text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition cursor-pointer"
+                    >
+                        ডিফল্ট
+                    </button>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto print-table-container">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50/80 border-b border-slate-200 text-xs font-bold text-slate-500 uppercase tracking-wider">
+                            <th class="py-3 px-4 whitespace-nowrap">তারিখ</th>
+                            <th class="py-3 px-4 text-right whitespace-nowrap">প্রারম্ভিক জের (৳)</th>
+                            <th class="py-3 px-4 text-right whitespace-nowrap">মোট আয় (৳)</th>
+                            <th class="py-3 px-4 text-right whitespace-nowrap">মোট ব্যয় (৳)</th>
+                            <th class="py-3 px-4 text-right whitespace-nowrap">নিট প্রবাহ (৳)</th>
+                            <th class="py-3 px-4 text-right whitespace-nowrap">সমাপনী জের (৳)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dailySummaryTableBody" class="divide-y divide-slate-100 text-sm">
+                        <!-- Populated dynamically by JS -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- ==================== TRANSACTION LEDGER TABLE ==================== -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden print-card">
+            
+            <!-- Table Header & Controls -->
+            <div class="p-5 border-b border-slate-200/80 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-800">লেনদেনের তালিকা</h2>
+                    <p id="ledgerSubtitle" class="text-xs text-slate-500">সকল আয় ও ব্যয়ের বিস্তারিত বিবরণ</p>
+                </div>
+
+                <!-- Filters, Search & Clear All (Hidden on Print) -->
+                <div class="flex flex-wrap items-center gap-3 no-print">
+                    <!-- Filter Tabs -->
+                    <div class="inline-flex bg-slate-100 p-1 rounded-xl">
+                        <button onclick="setFilter('all')" id="filter-all" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer bg-white text-indigo-600 shadow-sm">
+                            সব
+                        </button>
+                        <button onclick="setFilter('income')" id="filter-income" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer text-slate-600 hover:text-slate-900">
+                            আয়
+                        </button>
+                        <button onclick="setFilter('expense')" id="filter-expense" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer text-slate-600 hover:text-slate-900">
+                            ব্যয়
+                        </button>
+                    </div>
+
+                    <!-- Search Box -->
+                    <div class="relative flex-grow sm:flex-grow-0">
+                        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                        </svg>
+                        <input 
+                            type="text" 
+                            id="searchInput" 
+                            placeholder="বিবরণ বা খাত খুঁজুন..." 
+                            class="w-full sm:w-52 pl-9 pr-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/20 transition"
+                        >
+                    </div>
+
+                    <!-- Add Transaction Button in Table Header -->
+                    <button 
+                        onclick="openTransactionModal()" 
+                        class="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm transition cursor-pointer"
+                    >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                        </svg>
+                        <span>নতুন লেনদেন যোগ করুন</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Responsive Table Wrapper -->
+            <div class="overflow-x-auto print-table-container">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-teal-700 text-white text-xs font-bold tracking-wide">
+                            <th class="py-3 px-4 whitespace-nowrap">তারিখ</th>
+                            <th class="py-3 px-4 text-center whitespace-nowrap">ধরন (Type)</th>
+                            <th class="py-3 px-4">কাস্টমার / পার্টি (Party)</th>
+                            <th class="py-3 px-4 text-center whitespace-nowrap">মাধ্যম (Channel)</th>
+                            <th class="py-3 px-4 text-right whitespace-nowrap">পরিমাণ (Amount)</th>
+                            <th class="py-3 px-4 text-right whitespace-nowrap">রানিং ব্যালান্স (Running Bal.)</th>
+                            <th class="py-3 px-4 text-center whitespace-nowrap no-print">অ্যাকশন</th>
+                        </tr>
+                    </thead>
+                    <tbody id="transactionTableBody" class="divide-y divide-slate-200 text-sm">
+                        <!-- Rows populated dynamically by JS -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Empty State -->
+            <div id="emptyState" class="hidden py-12 px-4 text-center">
+                <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                    </svg>
+                </div>
+                <p class="text-slate-600 font-semibold">কোনো লেনদেন পাওয়া যায়নি</p>
+                <p class="text-xs text-slate-400 mt-1">নতুন লেনদেন যোগ করুন অথবা ফিল্টার পরিবর্তন করুন।</p>
+            </div>
+        </section>
+
+        <!-- ==================== PRINT SIGNATURE FOOTER ==================== -->
+        <footer class="hidden print-only justify-between items-end mt-16 pt-8 px-4">
+            <div class="text-center w-52">
+                <div class="border-t border-slate-400 pt-2 text-sm font-semibold text-slate-800">
+                    প্রস্তুতকারকের স্বাক্ষর
+                </div>
+                <div class="text-xs text-slate-500 mt-0.5">তারিখ ও সিল</div>
+            </div>
+            <div class="text-center w-52">
+                <div class="border-t border-slate-400 pt-2 text-sm font-semibold text-slate-800">
+                    অনুমোদনকারীর স্বাক্ষর
+                </div>
+                <div class="text-xs text-slate-500 mt-0.5">তারিখ ও সিল</div>
+            </div>
+        </footer>
+
+    </div>
+
+    <!-- ==================== ADD TRANSACTION MODAL ==================== -->
+    <div id="transactionModal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs no-print">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden transform transition-all">
+            <!-- Modal Header -->
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+                <h3 id="txModalTitle" class="text-lg font-bold text-slate-800">নতুন লেনদেন যোগ করুন</h3>
+                <button onclick="closeTransactionModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-200/60 transition cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Modal Form -->
+            <form id="transactionForm" class="p-6 space-y-4">
+                
+                <!-- Transaction Type Toggle -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5">ধরন (Type)</label>
+                    <div class="grid grid-cols-2 gap-3">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="txType" value="income" class="peer sr-only" checked>
+                            <div class="text-center py-2.5 px-4 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 peer-checked:bg-emerald-50 peer-checked:border-emerald-500 peer-checked:text-emerald-700 transition">
+                                + আয় (Income)
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="txType" value="expense" class="peer sr-only">
+                            <div class="text-center py-2.5 px-4 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 peer-checked:bg-rose-50 peer-checked:border-rose-500 peer-checked:text-rose-700 transition">
+                                − ব্যয় (Expense)
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Party -->
+                <div>
+                    <label for="txParty" class="block text-xs font-bold text-slate-600 mb-1.5">কাস্টমার / পার্টি (Party) <span class="text-rose-500">*</span></label>
+                    <input 
+                        type="text" 
+                        id="txParty" 
+                        required 
+                        placeholder="যেমন: 2642-Aladipur Travels বা BBL Deposit" 
+                        class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition"
+                    >
+                </div>
+
+                <!-- Channel & Amount -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="txChannel" class="block text-xs font-bold text-slate-600 mb-1.5">মাধ্যম (Channel) <span class="text-rose-500">*</span></label>
+                        <select 
+                            id="txChannel" 
+                            required 
+                            class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition"
+                        >
+                            <option value="ব্র্যাক ব্যাংক পিএলসি">ব্র্যাক ব্যাংক পিএলসি</option>
+                            <option value="সিটি ব্যাংক পিএলসি">সিটি ব্যাংক পিএলসি</option>
+                            <option value="ডাচ-বাংলা ব্যাংক পিএলসি">ডাচ-বাংলা ব্যাংক পিএলসি</option>
+                            <option value="ইস্টার্ন ব্যাংক পিএলসি">ইস্টার্ন ব্যাংক পিএলসি</option>
+                            <option value="ইসলামী ব্যাংক বাংলাদেশ পিএলসি">ইসলামী ব্যাংক বাংলাদেশ পিএলসি</option>
+                            <option value="সোশ্যাল ইসলামী ব্যাংক পিএলসি">সোশ্যাল ইসলামী ব্যাংক পিএলসি</option>
+                            <option value="বিকাশ">বিকাশ</option>
+                            <option value="নগদ">নগদ</option>
+                            <option value="রকেট">রকেট</option>
+                            <option value="উপায়">উপায়</option>
+                            <option value="বাংলা কিউআর">বাংলা কিউআর</option>
+                            <option value="ডেবিট/ক্রেডিট কার্ড">ডেবিট/ক্রেডিট কার্ড</option>
+                            <option value="অফিস খরচ">অফিস খরচ</option>
+                            <option value="অফিস ভাড়া">অফিস ভাড়া</option>
+                            <option value="স্টাফ বেতন">স্টাফ বেতন</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="txAmount" class="block text-xs font-bold text-slate-600 mb-1.5">পরিমাণ (Amount) <span class="text-rose-500">*</span></label>
+                        <input 
+                            type="number" 
+                            id="txAmount" 
+                            required 
+                            min="0.01" 
+                            step="any" 
+                            placeholder="0.00" 
+                            class="w-full px-3.5 py-2.5 text-sm font-semibold bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition"
+                        >
+                    </div>
+                </div>
+
+                <!-- Date -->
+                <div>
+                    <label for="txDate" class="block text-xs font-bold text-slate-600 mb-1.5">তারিখ (Date) <span class="text-rose-500">*</span></label>
+                    <input 
+                        type="date" 
+                        id="txDate" 
+                        required 
+                        class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition"
+                    >
+                </div>
+
+                <!-- Modal Actions -->
+                <div class="pt-3 flex items-center justify-end gap-3 border-t border-slate-100">
+                    <button 
+                        type="button" 
+                        onclick="closeTransactionModal()" 
+                        class="px-4 py-2.5 text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer"
+                    >
+                        বাতিল করুন
+                    </button>
+                    <button 
+                        type="submit" 
+                        id="saveTxBtn"
+                        class="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 active:scale-95 rounded-xl shadow-sm transition-all duration-200 cursor-pointer disabled:opacity-80"
+                    >
+                        <svg id="saveTxSpinner" class="hidden w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                        </svg>
+                        <svg id="saveTxCheck" class="hidden w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path>
+                        </svg>
+                        <span id="saveTxLabel">সংরক্ষণ করুন</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== GOOGLE SHEET SETTINGS MODAL ==================== -->
+    <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs no-print">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+                <h3 class="text-lg font-bold text-slate-800">Google Sheet সংযোগ সেটিংস</h3>
+                <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-200/60 transition cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+            <div class="p-6 space-y-4">
+                <p class="text-sm text-slate-600 leading-relaxed">
+                    প্রতিটি নতুন লেনদেন সরাসরি আপনার <strong>Google Sheet</strong>-এ সংরক্ষণ করতে <strong>Google Apps Script Web App URL</strong>-টি নিচে বসান। বিস্তারিত নিয়মের জন্য প্রজেক্টের <code class="bg-slate-100 px-1.5 py-0.5 rounded text-xs">SETUP_GUIDE.md</code> দেখুন।
+                </p>
+
+                <div>
+                    <label for="scriptUrlInput" class="block text-xs font-bold text-slate-600 mb-1.5">Google Apps Script Web App URL</label>
+                    <input 
+                        type="url" 
+                        id="scriptUrlInput" 
+                        placeholder="https://script.google.com/macros/s/.../exec" 
+                        class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition"
+                    >
+                </div>
+
+                <div id="testConnectionResult" class="hidden px-3.5 py-2.5 rounded-xl text-xs font-semibold"></div>
+
+                <div class="pt-3 flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-100">
+                    <button 
+                        type="button" 
+                        id="testConnBtn"
+                        onclick="testGoogleSheetConnection()" 
+                        class="px-4 py-2 text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer"
+                    >
+                        সংযোগ পরীক্ষা করুন
+                    </button>
+                    <button 
+                        type="button" 
+                        onclick="resetGoogleSheetUrl()" 
+                        class="px-4 py-2 text-sm font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-xl transition cursor-pointer"
+                    >
+                        রিসেট
+                    </button>
+                    <button 
+                        type="button" 
+                        onclick="saveGoogleSheetSettings()" 
+                        class="px-5 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm transition cursor-pointer"
+                    >
+                        সংরক্ষণ করুন
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== JAVASCRIPT LOGIC ==================== -->
+    <script>
+        const STORAGE_KEYS = {
+            SCRIPT_URL: 'dfr_google_script_url',
+            DEMO_TX: 'dfr_party_demo_transactions_v1',
+            ORG_NAME: 'dfr_org_name',
+            OPENING_BAL: 'dfr_opening_balance'
+        };
+
+        const CHANNEL_BADGE_MAP = {
+            'ব্র্যাক ব্যাংক পিএলসি': 'bg-orange-100 text-orange-900',
+            'সিটি ব্যাংক পিএলসি': 'bg-cyan-100 text-cyan-900',
+            'ডাচ-বাংলা ব্যাংক পিএলসি': 'bg-amber-100 text-amber-900',
+            'ইস্টার্ন ব্যাংক পিএলসি': 'bg-blue-100 text-blue-900',
+            'ইসলামী ব্যাংক বাংলাদেশ পিএলসি': 'bg-teal-900 text-white',
+            'সোশ্যাল ইসলামী ব্যাংক পিএলসি': 'bg-emerald-100 text-emerald-900',
+            'বিকাশ': 'bg-pink-100 text-pink-900',
+            'নগদ': 'bg-orange-200 text-orange-950',
+            'রকেট': 'bg-purple-100 text-purple-900',
+            'উপায়': 'bg-yellow-100 text-yellow-900',
+            'বাংলা কিউআর': 'bg-sky-200 text-sky-950',
+            'ডেবিট/ক্রেডিট কার্ড': 'bg-indigo-100 text-indigo-900',
+            'অফিস খরচ': 'bg-purple-800 text-white',
+            'অফিস ভাড়া': 'bg-slate-800 text-white',
+            'স্টাফ বেতন': 'bg-red-700 text-white',
+            'ibbl': 'bg-teal-900 text-white',
+            'bkash': 'bg-sky-100 text-sky-900',
+            'bangla qr': 'bg-sky-200 text-sky-950',
+            'sib': 'bg-slate-200 text-slate-800',
+            'nagad': 'bg-indigo-100 text-indigo-800',
+            'cbl': 'bg-slate-200 text-slate-800',
+            'ft': 'bg-slate-200 text-slate-800',
+            'api tl': 'bg-slate-800 text-white',
+            'cash': 'bg-blue-100 text-blue-900',
+            'dbbl': 'bg-amber-100 text-amber-900',
+            'bbl': 'bg-orange-100 text-orange-900',
+            'salary': 'bg-red-700 text-white',
+            'office cost': 'bg-purple-800 text-white'
+        };
+
+        function getChannelBadgeClass(channel) {
+            const key = String(channel || '').trim().toLowerCase();
+            return CHANNEL_BADGE_MAP[key] || 'bg-slate-200 text-slate-800';
+        }
+
+        function formatAmountBn(num) {
+            const val = Number(num) || 0;
+            const isNegative = val < 0;
+            const formatted = Math.abs(val).toLocaleString('en-IN', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+            return `${isNegative ? '-' : ''}৳ ${toBengaliDigits(formatted)}`;
+        }
+
+        function getTodayISO() {
+            const now = new Date();
+            const offsetMs = now.getTimezoneOffset() * 60000;
+            return new Date(now.getTime() - offsetMs).toISOString().slice(0, 10);
+        }
+
+        function getDefaultDemoTransactions() {
+            const today = getTodayISO();
+            return [
+                { id: 1, date: today, type: 'income', party: '2642-Aladipur Travels', channel: 'IBBL', amount: 37700 },
+                { id: 2, date: today, type: 'expense', party: '2632 - AMIN MOMIN TRAVELS', channel: 'bKash', amount: 50600 },
+                { id: 3, date: today, type: 'income', party: '2632 - AMIN MOMIN TRAVELS', channel: 'Bangla QR', amount: 1000 },
+                { id: 4, date: today, type: 'income', party: '2632 - AMIN MOMIN TRAVELS', channel: 'SIB', amount: 70000 },
+                { id: 5, date: today, type: 'income', party: '1023 - Salma Air Travels (Dhaka)', channel: 'Nagad', amount: 20.30 },
+                { id: 6, date: today, type: 'income', party: '2107 - Md Rabiul Alam', channel: 'CBL', amount: 100 },
+                { id: 7, date: today, type: 'income', party: '1023 - Salma Air Travels (Dhaka)', channel: 'FT', amount: 17.26 },
+                { id: 8, date: today, type: 'income', party: '1004 - YEAKUB ALI TRAVEL', channel: 'bKash', amount: 10.12 },
+                { id: 9, date: today, type: 'income', party: 'BBL Deposit', channel: 'API TL', amount: 30000 }
+            ];
+        }
+
+        let allTransactions = [];
+        let baseOpeningBalance = 25000;
+        let currentFilter = 'all';
+        let searchQuery = '';
+        let editingTransactionId = null;
+
+        function getScriptUrl() {
+            return (localStorage.getItem(STORAGE_KEYS.SCRIPT_URL) || '').trim();
+        }
+
+        function updateSheetStatusBadge() {
+            const subtitle = document.getElementById('ledgerSubtitle');
+            const btn = document.getElementById('sheetConnectBtn');
+            const dot = document.getElementById('sheetConnectDot');
+            const label = document.getElementById('sheetConnectLabel');
+            const connected = Boolean(getScriptUrl());
+
+            if (subtitle) {
+                subtitle.textContent = connected
+                    ? 'সরাসরি Google Sheet থেকে সকল আয় ও ব্যয়ের বিস্তারিত বিবরণ'
+                    : 'ডেমো ডাটা দেখানো হচ্ছে — Google Sheet যুক্ত করলে সব ডাটা অটো সেভ হবে';
+            }
+
+            if (btn && dot && label) {
+                if (connected) {
+                    btn.className = 'no-print inline-flex items-center gap-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl px-3.5 py-1.5 text-xs sm:text-sm font-semibold transition cursor-pointer';
+                    dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+                    label.textContent = 'Google Sheet সংযুক্ত ✓';
+                } else {
+                    btn.className = 'no-print inline-flex items-center gap-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl px-3.5 py-1.5 text-xs sm:text-sm font-semibold transition cursor-pointer';
+                    dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+                    label.textContent = 'Google Sheet যুক্ত করুন';
+                }
+            }
+        }
+
+        // Helper: Convert English digits to Bengali digits
+        function toBengaliDigits(str) {
+            const bnDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+            return String(str).replace(/\d/g, d => bnDigits[d]);
+        }
+
+        // Helper: Format BDT Currency in Bengali
+        function formatBDT(amount) {
+            const isNegative = amount < 0;
+            const absVal = Math.abs(Number(amount) || 0);
+            const formatted = absVal.toLocaleString('en-IN', {
+                minimumFractionDigits: absVal % 1 === 0 ? 0 : 2,
+                maximumFractionDigits: 2
+            });
+            return `${isNegative ? '-' : ''}৳ ${toBengaliDigits(formatted)}`;
+        }
+
+        // Helper: Format 24h time string (HH:MM) to Bengali 12h readable format
+        function formatTimeBn(timeStr) {
+            if (!timeStr) return '';
+            const [hourStr, minStr] = timeStr.split(':');
+            let hour = parseInt(hourStr, 10);
+            let period = 'সকাল';
+            if (hour >= 12 && hour < 15) period = 'দুপুর';
+            else if (hour >= 15 && hour < 18) period = 'বিকাল';
+            else if (hour >= 18 && hour < 20) period = 'সন্ধ্যা';
+            else if (hour >= 20 || hour < 4) period = 'রাত';
+
+            const displayHour = hour % 12 || 12;
+            const paddedHour = displayHour < 10 ? '0' + displayHour : String(displayHour);
+            return `${period} ${toBengaliDigits(paddedHour)}:${toBengaliDigits(minStr || '00')}`;
+        }
+
+        // Helper: Get current time in HH:MM format
+        function getCurrentTimeStr() {
+            const now = new Date();
+            const h = String(now.getHours()).padStart(2, '0');
+            const m = String(now.getMinutes()).padStart(2, '0');
+            return `${h}:${m}`;
+        }
+
+        // Toast Notification System (errors only)
+        function showToast(message, type = 'success') {
+            if (type !== 'error') return;
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const bgClass = type === 'success' ? 'bg-slate-800 text-white' : 'bg-rose-600 text-white';
+            toast.className = `${bgClass} px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2 transform transition-all duration-300 translate-y-2 opacity-0`;
+            toast.innerHTML = `<span>${message}</span>`;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function getActiveTransactions() {
+            const selectedDate = document.getElementById('reportDateInput').value;
+            if (!selectedDate) return allTransactions;
+            return allTransactions.filter(tx => !tx.date || tx.date === selectedDate);
+        }
+
+        function saveDemoTransactions() {
+            localStorage.setItem(STORAGE_KEYS.DEMO_TX, JSON.stringify(allTransactions));
+        }
+
+        async function fetchFromGoogleSheet() {
+            const url = getScriptUrl();
+            updateSheetStatusBadge();
+
+            if (!url) {
+                try {
+                    const saved = localStorage.getItem(STORAGE_KEYS.DEMO_TX);
+                    allTransactions = saved ? JSON.parse(saved) : getDefaultDemoTransactions();
+                } catch {
+                    allTransactions = getDefaultDemoTransactions();
+                }
+                syncOpeningBalanceForSelectedDate();
+                renderDashboard();
+                return;
+            }
+
+            const btn = document.getElementById('refreshSheetBtn');
+            if (btn) {
+                btn.disabled = true;
+                btn.querySelector('span').textContent = 'লোড হচ্ছে...';
+            }
+
+            try {
+                const res = await fetch(`${url}?action=list`, { method: 'GET' });
+                const json = await res.json();
+                if (json.status === 'success' && Array.isArray(json.data)) {
+                    allTransactions = json.data;
+                    syncOpeningBalanceForSelectedDate();
+                    renderDashboard();
+                } else {
+                    throw new Error(json.message || 'ডাটা লোড করা যায়নি');
+                }
+            } catch (err) {
+                showToast(`Google Sheet থেকে ডাটা আনা যায়নি: ${err.message}`, 'error');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.querySelector('span').textContent = 'রিফ্রেশ';
+                }
+            }
+        }
+
+        function getPriorNet(targetDate) {
+            if (!targetDate) return 0;
+            return allTransactions.reduce((net, tx) => {
+                if (tx.date && tx.date < targetDate) {
+                    const amt = Number(tx.amount) || 0;
+                    return net + (tx.type === 'income' ? amt : -amt);
+                }
+                return net;
+            }, 0);
+        }
+
+        function getOpeningBalanceForSelectedDate() {
+            const selectedDate = document.getElementById('reportDateInput').value;
+            return baseOpeningBalance + getPriorNet(selectedDate);
+        }
+
+        function syncOpeningBalanceForSelectedDate() {
+            // Opening balance is computed dynamically via getOpeningBalanceForSelectedDate()
+        }
+
+        function formatDateBn(isoDate) {
+            if (!isoDate) return '';
+            const parts = String(isoDate).split('-');
+            if (parts.length !== 3) return isoDate;
+            const monthsBn = ['জানু', 'ফেব্রু', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টে', 'অক্টো', 'নভে', 'ডিসে'];
+            const year = toBengaliDigits(parts[0]);
+            const month = monthsBn[parseInt(parts[1], 10) - 1] || parts[1];
+            const day = toBengaliDigits(parts[2]);
+            return `${day} ${month} ${year}`;
+        }
+
+        function selectReportDate(isoDate) {
+            document.getElementById('reportDateInput').value = isoDate;
+            syncOpeningBalanceForSelectedDate();
+            renderDashboard();
+        }
+
+        function shiftDateISO(offsetDays) {
+            const d = new Date();
+            d.setDate(d.getDate() + offsetDays);
+            const offsetMs = d.getTimezoneOffset() * 60000;
+            return new Date(d.getTime() - offsetMs).toISOString().slice(0, 10);
+        }
+
+        function resetSummaryDateRange() {
+            document.getElementById('summaryFromDate').value = shiftDateISO(-2);
+            document.getElementById('summaryToDate').value = shiftDateISO(1);
+            renderDailySummaryTable();
+        }
+
+        function getDatesBetween(startISO, endISO) {
+            const dates = [];
+            if (!startISO || !endISO || startISO > endISO) return dates;
+            const cur = new Date(`${startISO}T00:00:00`);
+            const end = new Date(`${endISO}T00:00:00`);
+            let guard = 0;
+            while (cur <= end && guard < 366) {
+                const offsetMs = cur.getTimezoneOffset() * 60000;
+                dates.push(new Date(cur.getTime() - offsetMs).toISOString().slice(0, 10));
+                cur.setDate(cur.getDate() + 1);
+                guard++;
+            }
+            return dates;
+        }
+
+        function renderDailySummaryTable() {
+            const tbody = document.getElementById('dailySummaryTableBody');
+            const selectedDate = document.getElementById('reportDateInput').value;
+            const today = getTodayISO();
+            const yesterdayISO = shiftDateISO(-1);
+            const tomorrowISO = shiftDateISO(1);
+
+            const fromEl = document.getElementById('summaryFromDate');
+            const toEl = document.getElementById('summaryToDate');
+            const fromDate = fromEl.value || shiftDateISO(-2);
+            const toDate = toEl.value || shiftDateISO(1);
+
+            if (fromDate > toDate) {
+                tbody.innerHTML = '<tr><td colspan="6" class="py-6 px-4 text-center text-sm text-rose-600 font-medium">শুরুর তারিখ শেষের তারিখের চেয়ে বড় হতে পারবে না।</td></tr>';
+                return;
+            }
+
+            const sortedDates = getDatesBetween(fromDate, toDate);
+            let runningBalance = baseOpeningBalance + getPriorNet(fromDate);
+            const rows = sortedDates.map(date => {
+                const dayTx = allTransactions.filter(tx => tx.date === date);
+                const income = dayTx.filter(tx => tx.type === 'income').reduce((s, tx) => s + (Number(tx.amount) || 0), 0);
+                const expense = dayTx.filter(tx => tx.type === 'expense').reduce((s, tx) => s + (Number(tx.amount) || 0), 0);
+                const net = income - expense;
+                const opening = runningBalance;
+                const closing = opening + net;
+                runningBalance = closing;
+                return { date, opening, income, expense, net, closing, count: dayTx.length };
+            });
+
+            tbody.innerHTML = '';
+            rows.forEach(r => {
+                const isSelected = r.date === selectedDate;
+                const isTomorrow = r.date === tomorrowISO;
+                const isYesterday = r.date === yesterdayISO;
+                const tr = document.createElement('tr');
+                tr.className = `cursor-pointer transition ${isSelected ? 'bg-indigo-50/70 font-semibold' : 'hover:bg-slate-50'}`;
+                tr.onclick = () => selectReportDate(r.date);
+
+                let tagHtml = '';
+                if (r.date === today) {
+                    tagHtml = '<span class="ml-1.5 px-2 py-0.5 text-[11px] font-semibold rounded-full bg-indigo-100 text-indigo-700">আজ</span>';
+                } else if (isYesterday) {
+                    tagHtml = '<span class="ml-1.5 px-2 py-0.5 text-[11px] font-semibold rounded-full bg-slate-100 text-slate-600">গতকাল</span>';
+                } else if (isTomorrow) {
+                    tagHtml = '<span class="ml-1.5 px-2 py-0.5 text-[11px] font-semibold rounded-full bg-amber-100 text-amber-700">আগামীকাল</span>';
+                }
+
+                tr.innerHTML = `
+                    <td class="py-3 px-4 whitespace-nowrap text-slate-800">
+                        ${formatDateBn(r.date)} ${tagHtml}
+                    </td>
+                    <td class="py-3 px-4 text-right whitespace-nowrap text-slate-700 font-medium">
+                        ${formatBDT(r.opening)}
+                    </td>
+                    <td class="py-3 px-4 text-right whitespace-nowrap text-emerald-600 font-semibold">
+                        ${formatBDT(r.income)}
+                    </td>
+                    <td class="py-3 px-4 text-right whitespace-nowrap text-rose-600 font-semibold">
+                        ${formatBDT(r.expense)}
+                    </td>
+                    <td class="py-3 px-4 text-right whitespace-nowrap font-semibold ${r.net >= 0 ? 'text-emerald-600' : 'text-rose-600'}">
+                        ${r.net > 0 ? '+' : ''}${formatBDT(r.net)}
+                    </td>
+                    <td class="py-3 px-4 text-right whitespace-nowrap font-bold ${r.closing >= 0 ? 'text-indigo-700' : 'text-rose-600'}">
+                        ${formatBDT(r.closing)}
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Update all Dashboard Components
+        function renderDashboard() {
+            const transactions = getActiveTransactions();
+            renderDailySummaryTable();
+            renderTable(transactions);
+        }
+
+        // Render Transaction Ledger Table (matches screenshot layout with Running Balance)
+        function renderTable(transactions) {
+            const tbody = document.getElementById('transactionTableBody');
+            const emptyState = document.getElementById('emptyState');
+            tbody.innerHTML = '';
+
+            const openingBalance = getOpeningBalanceForSelectedDate();
+            let running = openingBalance;
+
+            // Calculate running balance chronologically before filtering
+            const withRunning = transactions.map(tx => {
+                const amt = Number(tx.amount) || 0;
+                running += tx.type === 'income' ? amt : -amt;
+                return { ...tx, runningBalance: running };
+            });
+
+            const filtered = withRunning.filter(tx => {
+                const matchesType = currentFilter === 'all' || tx.type === currentFilter;
+                const q = searchQuery.trim().toLowerCase();
+                const partyText = tx.party || tx.description || '';
+                const channelText = tx.channel || tx.method || '';
+                const matchesSearch = !q || 
+                    partyText.toLowerCase().includes(q) || 
+                    channelText.toLowerCase().includes(q) ||
+                    (tx.date || '').toLowerCase().includes(q);
+                return matchesType && matchesSearch;
+            });
+
+            if (filtered.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            filtered.forEach(tx => {
+                const isIncome = tx.type === 'income';
+                const partyText = tx.party || tx.description || '';
+                const channelText = tx.channel || tx.method || '';
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50/80 transition';
+
+                tr.innerHTML = `
+                    <td class="py-2.5 px-4 whitespace-nowrap text-slate-700 font-medium">
+                        ${escapeHtml(formatDateBn(tx.date || ''))}
+                    </td>
+                    <td class="py-2.5 px-4 text-center whitespace-nowrap">
+                        ${isIncome 
+                            ? '<span class="inline-flex items-center justify-center min-w-[84px] px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500 text-white">আয়</span>'
+                            : '<span class="inline-flex items-center justify-center min-w-[84px] px-3 py-1 rounded-full text-xs font-semibold bg-rose-300 text-rose-950">ব্যয়</span>'
+                        }
+                    </td>
+                    <td class="py-2.5 px-4 font-medium text-slate-800">
+                        ${escapeHtml(partyText)}
+                    </td>
+                    <td class="py-2.5 px-4 text-center whitespace-nowrap">
+                        <span class="inline-flex items-center justify-center min-w-[90px] px-3 py-1 rounded-full text-xs font-semibold ${getChannelBadgeClass(channelText)}">
+                            ${escapeHtml(channelText)}
+                        </span>
+                    </td>
+                    <td class="py-3 px-4 text-right whitespace-nowrap text-[15px] font-semibold text-slate-800">
+                        ${formatAmountBn(tx.amount)}
+                    </td>
+                    <td class="py-3 px-4 text-right whitespace-nowrap text-[15px] font-bold ${tx.runningBalance < 0 ? 'text-rose-600' : 'text-slate-900'}">
+                        ${formatAmountBn(tx.runningBalance)}
+                    </td>
+                    <td class="py-2.5 px-4 text-center whitespace-nowrap no-print">
+                        <div class="inline-flex items-center justify-center gap-1">
+                            <button 
+                                onclick="editTransaction(${tx.id})" 
+                                class="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition cursor-pointer"
+                                title="এডিট করুন"
+                                aria-label="লেনদেন এডিট করুন"
+                            >
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                                </svg>
+                            </button>
+                            <button 
+                                onclick="deleteTransaction(${tx.id})" 
+                                class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
+                                title="মুছে ফেলুন"
+                                aria-label="লেনদেন মুছে ফেলুন"
+                            >
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                                </svg>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text == null ? '' : String(text);
+            return div.innerHTML;
+        }
+
+        function setFilter(filter) {
+            currentFilter = filter;
+            ['all', 'income', 'expense'].forEach(f => {
+                const btn = document.getElementById(`filter-${f}`);
+                if (f === filter) {
+                    btn.className = 'px-3.5 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer bg-white text-indigo-600 shadow-sm';
+                } else {
+                    btn.className = 'px-3.5 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer text-slate-600 hover:text-slate-900';
+                }
+            });
+            renderTable(getActiveTransactions());
+        }
+
+        function setSaveBtnState(state, isEditing) {
+            const btn = document.getElementById('saveTxBtn');
+            const spinner = document.getElementById('saveTxSpinner');
+            const check = document.getElementById('saveTxCheck');
+            const label = document.getElementById('saveTxLabel');
+
+            btn.classList.remove('bg-indigo-600', 'hover:bg-indigo-700', 'bg-emerald-600', 'hover:bg-emerald-700');
+
+            if (state === 'loading') {
+                btn.disabled = true;
+                btn.classList.add('bg-indigo-600', 'scale-95');
+                spinner.classList.remove('hidden');
+                check.classList.add('hidden');
+                label.textContent = isEditing ? 'আপডেট হচ্ছে...' : 'সংরক্ষণ হচ্ছে...';
+            } else if (state === 'success') {
+                btn.disabled = true;
+                btn.classList.remove('scale-95');
+                btn.classList.add('bg-emerald-600', 'scale-105');
+                spinner.classList.add('hidden');
+                check.classList.remove('hidden');
+                label.textContent = isEditing ? 'আপডেট সম্পন্ন!' : 'সংরক্ষিত হয়েছে!';
+            } else {
+                btn.disabled = false;
+                btn.classList.remove('scale-95', 'scale-105');
+                btn.classList.add('bg-indigo-600', 'hover:bg-indigo-700');
+                spinner.classList.add('hidden');
+                check.classList.add('hidden');
+                label.textContent = isEditing ? 'আপডেট করুন' : 'সংরক্ষণ করুন';
+            }
+        }
+
+        function openTransactionModal() {
+            editingTransactionId = null;
+            document.getElementById('txModalTitle').textContent = 'নতুন লেনদেন যোগ করুন';
+            setSaveBtnState('idle', false);
+            const modal = document.getElementById('transactionModal');
+            document.getElementById('txDate').value = document.getElementById('reportDateInput').value || getTodayISO();
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.getElementById('txParty').focus();
+        }
+
+        function editTransaction(id) {
+            const tx = allTransactions.find(item => item.id === id);
+            if (!tx) return;
+
+            editingTransactionId = id;
+            document.getElementById('txModalTitle').textContent = 'লেনদেন এডিট করুন';
+            setSaveBtnState('idle', true);
+
+            const typeVal = tx.type === 'expense' ? 'expense' : 'income';
+            const radio = document.querySelector(`input[name="txType"][value="${typeVal}"]`);
+            if (radio) radio.checked = true;
+
+            document.getElementById('txParty').value = tx.party || tx.description || '';
+            const channelSelect = document.getElementById('txChannel');
+            const channelVal = tx.channel || tx.method || '';
+            if (channelVal && !Array.from(channelSelect.options).some(opt => opt.value === channelVal)) {
+                const extraOpt = document.createElement('option');
+                extraOpt.value = channelVal;
+                extraOpt.textContent = channelVal;
+                channelSelect.appendChild(extraOpt);
+            }
+            channelSelect.value = channelVal || channelSelect.options[0].value;
+            document.getElementById('txAmount').value = tx.amount;
+            document.getElementById('txDate').value = tx.date || getTodayISO();
+
+            const modal = document.getElementById('transactionModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.getElementById('txParty').focus();
+        }
+
+        function closeTransactionModal() {
+            editingTransactionId = null;
+            const modal = document.getElementById('transactionModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            document.getElementById('transactionForm').reset();
+        }
+
+        // Add or Update Transaction Form Submit (Saves to Google Sheet if connected)
+        document.getElementById('transactionForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const type = document.querySelector('input[name="txType"]:checked').value;
+            const party = document.getElementById('txParty').value.trim();
+            const channel = document.getElementById('txChannel').value.trim();
+            const amount = parseFloat(document.getElementById('txAmount').value);
+            const date = document.getElementById('txDate').value || document.getElementById('reportDateInput').value || getTodayISO();
+
+            if (!party || !channel || isNaN(amount) || amount <= 0) {
+                showToast('অনুগ্রহ করে কাস্টমার/পার্টি, মাধ্যম এবং সঠিক পরিমাণ লিখুন।', 'error');
+                return;
+            }
+
+            const isEditing = editingTransactionId !== null;
+            const txPayload = {
+                id: isEditing ? editingTransactionId : Date.now(),
+                date,
+                type,
+                party,
+                channel,
+                amount
+            };
+
+            const url = getScriptUrl();
+            setSaveBtnState('loading', isEditing);
+
+            if (!url) {
+                if (isEditing) {
+                    const idx = allTransactions.findIndex(item => item.id === editingTransactionId);
+                    if (idx !== -1) allTransactions[idx] = txPayload;
+                } else {
+                    allTransactions.push(txPayload);
+                }
+                saveDemoTransactions();
+                setTimeout(() => {
+                    setSaveBtnState('success', isEditing);
+                    setTimeout(() => {
+                        closeTransactionModal();
+                        setSaveBtnState('idle', false);
+                        syncOpeningBalanceForSelectedDate();
+                        renderDashboard();
+                        showToast(isEditing ? 'লেনদেন আপডেট করা হয়েছে!' : 'নতুন লেনদেন যোগ করা হয়েছে!');
+                    }, 420);
+                }, 260);
+                return;
+            }
+
+            try {
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ action: isEditing ? 'update' : 'add', ...txPayload })
+                });
+                const json = await res.json();
+                if (json.status === 'success') {
+                    setSaveBtnState('success', isEditing);
+                    await fetchFromGoogleSheet();
+                    setTimeout(() => {
+                        closeTransactionModal();
+                        setSaveBtnState('idle', false);
+                        showToast(json.message || (isEditing ? 'আপডেট হয়েছে!' : 'Google Sheet-এ সংরক্ষণ হয়েছে!'));
+                    }, 420);
+                } else {
+                    throw new Error(json.message || 'সংরক্ষণ করা যায়নি');
+                }
+            } catch (err) {
+                setSaveBtnState('idle', isEditing);
+                showToast(`সংরক্ষণ ব্যর্থ হয়েছে: ${err.message}`, 'error');
+            }
+        });
+
+        // Delete Single Transaction
+        async function deleteTransaction(id) {
+            const url = getScriptUrl();
+            if (!url) {
+                allTransactions = allTransactions.filter(tx => tx.id !== id);
+                saveDemoTransactions();
+                renderDashboard();
+                showToast('লেনদেনটি মুছে ফেলা হয়েছে।');
+                return;
+            }
+
+            try {
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ action: 'delete', id })
+                });
+                const json = await res.json();
+                if (json.status === 'success') {
+                    showToast(json.message || 'Google Sheet থেকে মুছে ফেলা হয়েছে।');
+                    await fetchFromGoogleSheet();
+                } else {
+                    throw new Error(json.message || 'মুছা যায়নি');
+                }
+            } catch (err) {
+                showToast(`মুছতে সমস্যা হয়েছে: ${err.message}`, 'error');
+            }
+        }
+
+        // Google Sheet Settings Modal
+        function openSettingsModal() {
+            document.getElementById('scriptUrlInput').value = getScriptUrl();
+            document.getElementById('testConnectionResult').classList.add('hidden');
+            const modal = document.getElementById('settingsModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeSettingsModal() {
+            const modal = document.getElementById('settingsModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        async function testGoogleSheetConnection() {
+            const url = document.getElementById('scriptUrlInput').value.trim();
+            const resBox = document.getElementById('testConnectionResult');
+            const btn = document.getElementById('testConnBtn');
+
+            if (!url) {
+                resBox.textContent = 'অনুগ্রহ করে আগে Web App URL-টি লিখুন।';
+                resBox.className = 'px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-rose-50 text-rose-700';
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = 'পরীক্ষা চলছে...';
+
+            try {
+                const res = await fetch(`${url}?action=ping`);
+                const json = await res.json();
+                if (json.status === 'ok') {
+                    resBox.textContent = '✅ সংযোগ সফল! Google Sheet প্রস্তুত আছে।';
+                    resBox.className = 'px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700';
+                } else {
+                    throw new Error(json.message || 'অজানা ত্রুটি');
+                }
+            } catch (err) {
+                resBox.textContent = `❌ সংযোগ ব্যর্থ: ${err.message}`;
+                resBox.className = 'px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-rose-50 text-rose-700';
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'সংযোগ পরীক্ষা করুন';
+            }
+        }
+
+        function resetGoogleSheetUrl() {
+            document.getElementById('scriptUrlInput').value = '';
+            document.getElementById('testConnectionResult').classList.add('hidden');
+        }
+
+        function saveGoogleSheetSettings() {
+            const url = document.getElementById('scriptUrlInput').value.trim();
+            if (url) {
+                localStorage.setItem(STORAGE_KEYS.SCRIPT_URL, url);
+                showToast('Google Sheet URL সংরক্ষণ করা হয়েছে!');
+            } else {
+                localStorage.removeItem(STORAGE_KEYS.SCRIPT_URL);
+                showToast('ডেমো মোডে ফিরে যাওয়া হয়েছে।');
+            }
+            closeSettingsModal();
+            fetchFromGoogleSheet();
+        }
+
+        // Event Listeners
+        document.getElementById('summaryFromDate').addEventListener('change', renderDailySummaryTable);
+        document.getElementById('summaryToDate').addEventListener('change', renderDailySummaryTable);
+
+        document.getElementById('reportDateInput').addEventListener('change', () => {
+            syncOpeningBalanceForSelectedDate();
+            renderDashboard();
+        });
+
+        document.getElementById('searchInput').addEventListener('input', function(e) {
+            searchQuery = e.target.value;
+            renderTable(getActiveTransactions());
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeTransactionModal();
+                closeSettingsModal();
+            }
+        });
+
+        document.getElementById('transactionModal').addEventListener('click', function(e) {
+            if (e.target === this) closeTransactionModal();
+        });
+        document.getElementById('settingsModal').addEventListener('click', function(e) {
+            if (e.target === this) closeSettingsModal();
+        });
+
+        window.onload = function() {
+            document.getElementById('reportDateInput').value = getTodayISO();
+            document.getElementById('summaryFromDate').value = shiftDateISO(-2);
+            document.getElementById('summaryToDate').value = shiftDateISO(1);
+            const savedOpening = localStorage.getItem(STORAGE_KEYS.OPENING_BAL);
+            if (savedOpening !== null && !Number.isNaN(parseFloat(savedOpening))) {
+                baseOpeningBalance = parseFloat(savedOpening);
+            }
+
+            fetchFromGoogleSheet();
+        };
+    </script>
+</body>
+</html>
