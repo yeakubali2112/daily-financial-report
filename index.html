@@ -604,21 +604,19 @@
             party: 'কাস্টমার / পার্টি',
             channel: 'মাধ্যম ',
             amount: 'পরিমাণ ',
-            running: 'রানিং ব্যালান্স',
-            id: 'id'
+            running: 'রানিং ব্যালান্স'
         };
 
-        function syncSheetKeysFromRow(row) {
-            if (!row || typeof row !== 'object') return;
-            Object.keys(row).forEach(rawKey => {
-                const k = rawKey.trim();
+        function syncSheetKeysFromList(keys) {
+            if (!Array.isArray(keys)) return;
+            keys.forEach(rawKey => {
+                const k = String(rawKey).trim();
                 if (k === 'তারিখ' || k === 'date') SHEET_KEYS.date = rawKey;
                 else if (k.startsWith('ধরন') || k === 'type') SHEET_KEYS.type = rawKey;
                 else if (k.startsWith('কাস্টমার') || k === 'party') SHEET_KEYS.party = rawKey;
                 else if (k.startsWith('মাধ্যম') || k === 'channel') SHEET_KEYS.channel = rawKey;
                 else if (k.startsWith('পরিমাণ') || k === 'amount') SHEET_KEYS.amount = rawKey;
                 else if (k.startsWith('রানিং') || k === 'runningBalance') SHEET_KEYS.running = rawKey;
-                else if (k.toLowerCase() === 'id') SHEET_KEYS.id = rawKey;
             });
         }
 
@@ -629,8 +627,7 @@
                 [SHEET_KEYS.party]: txPayload.party,
                 [SHEET_KEYS.channel]: txPayload.channel,
                 [SHEET_KEYS.amount]: txPayload.amount,
-                [SHEET_KEYS.running]: runningBal,
-                [SHEET_KEYS.id]: txPayload.id
+                [SHEET_KEYS.running]: runningBal
             };
         }
 
@@ -638,15 +635,22 @@
             updateSheetStatusBadge();
 
             try {
-                const res = await fetch(SHEETDB_URL, { method: 'GET' });
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                const rows = await res.json();
+                const [keysRes, dataRes] = await Promise.all([
+                    fetch(`${SHEETDB_URL}/keys`, { method: 'GET' }),
+                    fetch(SHEETDB_URL, { method: 'GET' })
+                ]);
+                if (keysRes.ok) {
+                    const keys = await keysRes.json();
+                    syncSheetKeysFromList(keys);
+                }
+                if (!dataRes.ok) throw new Error(`HTTP ${dataRes.status}`);
+                const rows = await dataRes.json();
                 if (Array.isArray(rows)) {
-                    if (rows.length > 0) syncSheetKeysFromRow(rows[0]);
+                    if (rows.length > 0) syncSheetKeysFromList(Object.keys(rows[0]));
                     allTransactions = rows
                         .filter(r => r[SHEET_KEYS.party] || r[SHEET_KEYS.amount] || r[SHEET_KEYS.date] || r.party || r.amount || r.date)
-                        .map(r => ({
-                            id: String(r[SHEET_KEYS.id] || r.id || r.ID || Date.now()),
+                        .map((r, idx) => ({
+                            id: String(idx + 1),
                             date: String(r[SHEET_KEYS.date] || r.date || ''),
                             type: parseTypeFromSheet(r[SHEET_KEYS.type] || r.type),
                             party: String(r[SHEET_KEYS.party] || r.party || ''),
@@ -1038,7 +1042,9 @@
             try {
                 let res;
                 if (isEditing) {
-                    res = await fetch(`${SHEETDB_URL}/id/${encodeURIComponent(txPayload.id)}`, {
+                    const originalTx = allTransactions.find(item => String(item.id) === String(editingTransactionId));
+                    const matchVal = originalTx ? originalTx.party : txPayload.party;
+                    res = await fetch(`${SHEETDB_URL}/${encodeURIComponent(SHEET_KEYS.party)}/${encodeURIComponent(matchVal)}?limit=1`, {
                         method: 'PATCH',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ data: sheetRow })
@@ -1066,8 +1072,10 @@
 
         // Delete Single Transaction from Google Sheet
         async function deleteTransaction(id) {
+            const targetTx = allTransactions.find(item => String(item.id) === String(id));
+            if (!targetTx) return;
             try {
-                const res = await fetch(`${SHEETDB_URL}/id/${encodeURIComponent(String(id))}`, {
+                const res = await fetch(`${SHEETDB_URL}/${encodeURIComponent(SHEET_KEYS.party)}/${encodeURIComponent(targetTx.party)}?limit=1`, {
                     method: 'DELETE'
                 });
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
