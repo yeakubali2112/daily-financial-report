@@ -825,7 +825,11 @@
             return s;
         }
 
-        async function fetchFromGoogleSheet() {
+        let isFetchingSheet = false;
+
+        async function fetchFromGoogleSheet({ silent = false } = {}) {
+            if (isFetchingSheet) return;
+            isFetchingSheet = true;
             updateSheetStatusBadge();
 
             try {
@@ -857,7 +861,11 @@
                 syncOpeningBalanceForSelectedDate();
                 renderDashboard();
             } catch (err) {
-                showToast(`Google Sheet থেকে ডাটা আনা যায়নি: ${err.message}`, 'error');
+                if (!silent) {
+                    showToast(`Google Sheet থেকে ডাটা আনা যায়নি: ${err.message}`, 'error');
+                }
+            } finally {
+                isFetchingSheet = false;
             }
         }
 
@@ -1465,6 +1473,12 @@
             if (e.target === this) closeOpeningModal();
         });
 
+        function isAnyModalOpen() {
+            const txModal = document.getElementById('transactionModal');
+            const opModal = document.getElementById('openingModal');
+            return (txModal && !txModal.classList.contains('hidden')) || (opModal && !opModal.classList.contains('hidden'));
+        }
+
         window.onload = function() {
             document.getElementById('reportDateInput').value = getTodayISO();
             document.getElementById('summaryFromDate').value = shiftDateISO(-2);
@@ -1475,6 +1489,19 @@
             }
 
             fetchFromGoogleSheet();
+
+            // Auto-sync live every 10 seconds so cPanel & multi-device updates appear automatically
+            setInterval(() => {
+                if (document.visibilityState === 'visible' && !isAnyModalOpen()) {
+                    fetchFromGoogleSheet({ silent: true });
+                }
+            }, 10000);
+
+            window.addEventListener('focus', () => {
+                if (!isAnyModalOpen()) {
+                    fetchFromGoogleSheet({ silent: true });
+                }
+            });
         };
     </script>
 </body>

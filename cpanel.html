@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FlyOval – cPanel (প্রারম্ভিক জের ব্যবস্থাপনা)</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans Bengali"', '"Inter"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Noto Sans Bengali', 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+            -webkit-font-smoothing: antialiased;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-teal-100 selection:text-teal-900">
+
+    <!-- Toast Container -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <div class="max-w-3xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-10 flex-grow">
+
+        <!-- Header -->
+        <header class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6 mb-6">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div class="flex items-center gap-3.5">
+                    <img src="flyoval-logo.png" alt="FlyOval Logo" class="h-11 sm:h-12 w-auto object-contain shrink-0" />
+                    <div class="h-8 w-px bg-slate-200 hidden sm:block"></div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-xl sm:text-2xl font-bold text-slate-900 leading-tight">
+                                FlyOval cPanel
+                            </h1>
+                            <span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-teal-50 text-teal-800 border border-teal-200">
+                                Admin
+                            </span>
+                        </div>
+                        <p class="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
+                            ওয়েবসাইট ম্যানেজমেন্ট ও প্রারম্ভিক জের নিয়ন্ত্রণ
+                        </p>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <button
+                        type="button"
+                        onclick="fetchSheetData({ silent: false })"
+                        id="refreshBtn"
+                        class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl transition cursor-pointer"
+                    >
+                        <svg id="refreshIcon" class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                        </svg>
+                        <span>রিফ্রেশ</span>
+                    </button>
+                    <a
+                        href="/"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-xl shadow-sm transition"
+                    >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
+                        </svg>
+                        <span>মূল রিপোর্ট দেখুন</span>
+                    </a>
+                </div>
+            </div>
+
+            <div class="mt-4 pt-3.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                <div class="inline-flex items-center gap-2">
+                    <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+                    <span id="syncStatusText" class="font-medium text-slate-600">Google Sheet থেকে ডেটা লোড হচ্ছে...</span>
+                </div>
+                <span id="lastSyncedText">সর্বশেষ সিঙ্ক: —</span>
+            </div>
+        </header>
+
+        <!-- Opening Balance Management Card -->
+        <main class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+            <div class="px-5 sm:px-6 py-4 border-b border-slate-200/80 bg-slate-50/70">
+                <h2 class="text-lg font-bold text-slate-800">প্রারম্ভিক জের (৳) ম্যানেজ করুন</h2>
+                <p class="text-xs text-slate-500 mt-0.5">
+                    এখানে পরিবর্তন করে সেভ করলেই Google Sheet আপডেট হবে এবং সব ডিভাইসে স্বয়ংক্রিয়ভাবে লাইভ আপডেট হয়ে যাবে।
+                </p>
+            </div>
+
+            <div class="p-5 sm:p-6 space-y-6">
+
+                <!-- Date Picker & Quick Buttons -->
+                <div>
+                    <label for="targetDateInput" class="block text-xs font-bold text-slate-600 mb-2">
+                        তারিখ নির্বাচন করুন
+                    </label>
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <input
+                            type="date"
+                            id="targetDateInput"
+                            class="px-3.5 py-2 text-sm font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 transition cursor-pointer"
+                        >
+                        <div class="inline-flex bg-slate-100 p-1 rounded-xl gap-1">
+                            <button type="button" onclick="setQuickDate(-1)" id="qDate--1" class="px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer text-slate-600 hover:text-slate-900">
+                                গতকাল
+                            </button>
+                            <button type="button" onclick="setQuickDate(0)" id="qDate-0" class="px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer bg-white text-teal-700 shadow-sm">
+                                আজ
+                            </button>
+                            <button type="button" onclick="setQuickDate(1)" id="qDate-1" class="px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer text-slate-600 hover:text-slate-900">
+                                আগামীকাল
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Current Opening Balance Banner -->
+                <div class="rounded-2xl border border-teal-200 bg-teal-50/70 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div>
+                        <div class="text-xs font-semibold text-teal-800">
+                            বর্তমান প্রারম্ভিক জের — <span id="selectedDateLabel">—</span>
+                        </div>
+                        <div id="currentOpeningDisplay" class="text-2xl sm:text-3xl font-bold text-teal-900 mt-1">
+                            ৳ ০
+                        </div>
+                    </div>
+                    <div class="text-xs text-teal-800/80 sm:text-right space-y-0.5">
+                        <div>বেস জের: <strong id="baseOpeningDisplay" class="font-bold text-teal-900">৳ ০</strong></div>
+                        <div>পূর্ববর্তী দিনের নিট: <strong id="priorNetDisplay" class="font-bold text-teal-900">৳ ০</strong></div>
+                    </div>
+                </div>
+
+                <!-- Edit Form -->
+                <form id="openingForm" class="space-y-4">
+                    <div>
+                        <label for="openingAmountInput" class="block text-xs font-bold text-slate-600 mb-1.5">
+                            নতুন প্রারম্ভিক জের (৳) লিখুন <span class="text-rose-500">*</span>
+                        </label>
+                        <div class="relative">
+                            <span class="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-bold text-slate-400">৳</span>
+                            <input
+                                type="number"
+                                id="openingAmountInput"
+                                required
+                                step="any"
+                                placeholder="0.00"
+                                class="w-full pl-10 pr-4 py-3 text-lg font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 transition"
+                            >
+                        </div>
+                    </div>
+
+                    <!-- Live Preview Strip -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <div class="rounded-xl border border-emerald-200 bg-emerald-50/50 px-3 py-2.5">
+                            <div class="text-[11px] font-semibold text-emerald-700">মোট আয়</div>
+                            <div id="previewIncome" class="text-sm font-bold text-emerald-700 mt-0.5">৳ ০</div>
+                        </div>
+                        <div class="rounded-xl border border-rose-200 bg-rose-50/50 px-3 py-2.5">
+                            <div class="text-[11px] font-semibold text-rose-700">মোট ব্যয়</div>
+                            <div id="previewExpense" class="text-sm font-bold text-rose-700 mt-0.5">৳ ০</div>
+                        </div>
+                        <div class="rounded-xl border border-indigo-200 bg-indigo-50/50 px-3 py-2.5">
+                            <div class="text-[11px] font-semibold text-indigo-700">নিট প্রবাহ</div>
+                            <div id="previewNet" class="text-sm font-bold text-indigo-700 mt-0.5">৳ ০</div>
+                        </div>
+                        <div class="rounded-xl border border-teal-200 bg-teal-50/70 px-3 py-2.5">
+                            <div class="text-[11px] font-semibold text-teal-800">সমাপনী জের</div>
+                            <div id="previewClosing" class="text-sm font-bold text-teal-900 mt-0.5">৳ ০</div>
+                        </div>
+                    </div>
+
+                    <div id="feedbackBanner" class="hidden rounded-xl px-4 py-2.5 text-xs sm:text-sm font-semibold"></div>
+
+                    <div class="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-slate-100">
+                        <p class="text-[11.5px] text-slate-500">
+                            সেভ করার পর অন্য সব খোলা ডিভাইসে ~১০ সেকেন্ডের মধ্যেই নতুন জের আপডেট হয়ে যাবে।
+                        </p>
+                        <button
+                            type="submit"
+                            id="saveBtn"
+                            class="inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 active:scale-95 rounded-xl shadow-sm transition cursor-pointer disabled:opacity-75 shrink-0"
+                        >
+                            <svg id="saveSpinner" class="hidden w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                            </svg>
+                            <svg id="saveCheck" class="hidden w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path>
+                            </svg>
+                            <span id="saveLabel">আপডেট ও লাইভ সিঙ্ক করুন</span>
+                        </button>
+                    </div>
+                </form>
+
+            </div>
+        </main>
+
+        <footer class="mt-6 text-center text-xs text-slate-400">
+            FlyOval – Daily Financial Report • cPanel Management
+        </footer>
+    </div>
+
+    <script>
+        const SHEETS_API_URL = '/api/sheets';
+        const OPENING_BAL_KEY = 'dfr_opening_balance';
+
+        let allTransactions = [];
+        let baseOpeningBalance = 25000;
+        let isFetching = false;
+        let isSaving = false;
+        let hasUserEditedInput = false;
+
+        function toBengaliDigits(str) {
+            const bn = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+            return String(str).replace(/\d/g, d => bn[d]);
+        }
+
+        function formatBDT(amount) {
+            const val = Number(amount) || 0;
+            const isNegative = val < 0;
+            const absVal = Math.abs(val);
+            const formatted = absVal.toLocaleString('en-IN', {
+                minimumFractionDigits: absVal % 1 === 0 ? 0 : 2,
+                maximumFractionDigits: 2
+            });
+            return `${isNegative ? '-' : ''}৳ ${toBengaliDigits(formatted)}`;
+        }
+
+        function getTodayISO() {
+            const now = new Date();
+            const offsetMs = now.getTimezoneOffset() * 60000;
+            return new Date(now.getTime() - offsetMs).toISOString().slice(0, 10);
+        }
+
+        function shiftDateISO(offsetDays) {
+            const d = new Date();
+            d.setDate(d.getDate() + offsetDays);
+            const offsetMs = d.getTimezoneOffset() * 60000;
+            return new Date(d.getTime() - offsetMs).toISOString().slice(0, 10);
+        }
+
+        function formatDateBn(isoDate) {
+            if (!isoDate) return '';
+            const parts = String(isoDate).split('-');
+            if (parts.length !== 3) return isoDate;
+            const monthsBn = ['জানু', 'ফেব্রু', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টে', 'অক্টো', 'নভে', 'ডিসে'];
+            return `${toBengaliDigits(parts[2])} ${monthsBn[parseInt(parts[1], 10) - 1] || parts[1]} ${toBengaliDigits(parts[0])}`;
+        }
+
+        function formatNowTimeBn() {
+            const now = new Date();
+            let h = now.getHours();
+            const m = String(now.getMinutes()).padStart(2, '0');
+            const s = String(now.getSeconds()).padStart(2, '0');
+            let period = 'সকাল';
+            if (h >= 12 && h < 15) period = 'দুপুর';
+            else if (h >= 15 && h < 18) period = 'বিকাল';
+            else if (h >= 18 && h < 20) period = 'সন্ধ্যা';
+            else if (h >= 20 || h < 4) period = 'রাত';
+            const dh = String(h % 12 || 12).padStart(2, '0');
+            return `${period} ${toBengaliDigits(dh)}:${toBengaliDigits(m)}:${toBengaliDigits(s)}`;
+        }
+
+        function normalizeSheetDate(val) {
+            const s = String(val || '').trim().replace(/^'/, '');
+            if (/^\d{5}$/.test(s)) {
+                const epochMs = Date.UTC(1899, 11, 30);
+                return new Date(epochMs + Number(s) * 86400000).toISOString().slice(0, 10);
+            }
+            return s;
+        }
+
+        function parseTypeFromSheet(val) {
+            const v = String(val || '').trim().toLowerCase();
+            return (v === 'expense' || v === 'ব্যয়') ? 'expense' : 'income';
+        }
+
+        function getPriorNet(targetDate) {
+            if (!targetDate) return 0;
+            return allTransactions.reduce((net, tx) => {
+                if (tx.date && tx.date < targetDate) {
+                    const amt = Number(tx.amount) || 0;
+                    return net + (tx.type === 'income' ? amt : -amt);
+                }
+                return net;
+            }, 0);
+        }
+
+        function showFeedback(message, isError = false) {
+            const el = document.getElementById('feedbackBanner');
+            el.className = isError
+                ? 'rounded-xl px-4 py-2.5 text-xs sm:text-sm font-semibold bg-rose-50 text-rose-700 border border-rose-200'
+                : 'rounded-xl px-4 py-2.5 text-xs sm:text-sm font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200';
+            el.textContent = message;
+        }
+
+        function showToast(message, isError = false) {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `${isError ? 'bg-rose-600' : 'bg-teal-700'} text-white px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium transform transition-all duration-300 translate-y-2 opacity-0`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            requestAnimationFrame(() => toast.classList.remove('translate-y-2', 'opacity-0'));
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function updateSyncStatus(state, text) {
+            const dot = document.getElementById('syncDot');
+            const label = document.getElementById('syncStatusText');
+            dot.className = `w-2 h-2 rounded-full ${
+                state === 'ok' ? 'bg-emerald-500' : state === 'error' ? 'bg-rose-500' : 'bg-amber-400 animate-pulse'
+            }`;
+            label.textContent = text;
+        }
+
+        function setQuickDate(offset) {
+            const iso = shiftDateISO(offset);
+            document.getElementById('targetDateInput').value = iso;
+            hasUserEditedInput = false;
+            updateQuickDateButtons();
+            renderView({ resetInput: true });
+        }
+
+        function updateQuickDateButtons() {
+            const selected = document.getElementById('targetDateInput').value;
+            [-1, 0, 1].forEach(offset => {
+                const btn = document.getElementById(`qDate-${offset}`);
+                if (!btn) return;
+                if (selected === shiftDateISO(offset)) {
+                    btn.className = 'px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer bg-white text-teal-700 shadow-sm';
+                } else {
+                    btn.className = 'px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer text-slate-600 hover:text-slate-900';
+                }
+            });
+        }
+
+        function renderView({ resetInput = false } = {}) {
+            const selectedDate = document.getElementById('targetDateInput').value || getTodayISO();
+            const priorNet = getPriorNet(selectedDate);
+            const currentOpening = baseOpeningBalance + priorNet;
+
+            document.getElementById('selectedDateLabel').textContent = formatDateBn(selectedDate);
+            document.getElementById('currentOpeningDisplay').textContent = formatBDT(currentOpening);
+            document.getElementById('baseOpeningDisplay').textContent = formatBDT(baseOpeningBalance);
+            document.getElementById('priorNetDisplay').textContent = `${priorNet > 0 ? '+' : ''}${formatBDT(priorNet)}`;
+
+            const inputEl = document.getElementById('openingAmountInput');
+            if (resetInput || !hasUserEditedInput) {
+                inputEl.value = Number.isInteger(currentOpening) ? currentOpening : Number(currentOpening.toFixed(2));
+            }
+
+            updatePreview();
+        }
+
+        function updatePreview() {
+            const selectedDate = document.getElementById('targetDateInput').value || getTodayISO();
+            const inputVal = parseFloat(document.getElementById('openingAmountInput').value);
+            const previewOpening = Number.isNaN(inputVal) ? (baseOpeningBalance + getPriorNet(selectedDate)) : inputVal;
+
+            const dayTx = allTransactions.filter(tx => tx.date === selectedDate);
+            const income = dayTx.filter(tx => tx.type === 'income').reduce((s, tx) => s + (Number(tx.amount) || 0), 0);
+            const expense = dayTx.filter(tx => tx.type === 'expense').reduce((s, tx) => s + (Number(tx.amount) || 0), 0);
+            const net = income - expense;
+            const closing = previewOpening + net;
+
+            document.getElementById('previewIncome').textContent = formatBDT(income);
+            document.getElementById('previewExpense').textContent = formatBDT(expense);
+            const netEl = document.getElementById('previewNet');
+            netEl.textContent = `${net > 0 ? '+' : ''}${formatBDT(net)}`;
+            netEl.className = `text-sm font-bold mt-0.5 ${net < 0 ? 'text-rose-700' : 'text-indigo-700'}`;
+            const closeEl = document.getElementById('previewClosing');
+            closeEl.textContent = formatBDT(closing);
+            closeEl.className = `text-sm font-bold mt-0.5 ${closing < 0 ? 'text-rose-700' : 'text-teal-900'}`;
+        }
+
+        function setSaveBtnState(state) {
+            const btn = document.getElementById('saveBtn');
+            const spinner = document.getElementById('saveSpinner');
+            const check = document.getElementById('saveCheck');
+            const label = document.getElementById('saveLabel');
+
+            btn.classList.remove('bg-teal-700', 'hover:bg-teal-800', 'bg-emerald-600', 'hover:bg-emerald-700');
+            if (state === 'loading') {
+                btn.disabled = true;
+                btn.classList.add('bg-teal-700');
+                spinner.classList.remove('hidden');
+                check.classList.add('hidden');
+                label.textContent = 'সিঙ্ক হচ্ছে...';
+            } else if (state === 'success') {
+                btn.disabled = false;
+                btn.classList.add('bg-emerald-600', 'hover:bg-emerald-700');
+                spinner.classList.add('hidden');
+                check.classList.remove('hidden');
+                label.textContent = 'লাইভ আপডেট সম্পন্ন!';
+            } else {
+                btn.disabled = false;
+                btn.classList.add('bg-teal-700', 'hover:bg-teal-800');
+                spinner.classList.add('hidden');
+                check.classList.add('hidden');
+                label.textContent = 'আপডেট ও লাইভ সিঙ্ক করুন';
+            }
+        }
+
+        async function fetchSheetData({ silent = false } = {}) {
+            if (isFetching || isSaving) return;
+            isFetching = true;
+            const icon = document.getElementById('refreshIcon');
+            if (!silent) {
+                icon.classList.add('animate-spin');
+                updateSyncStatus('loading', 'Google Sheet থেকে ডেটা লোড হচ্ছে...');
+            }
+
+            try {
+                const res = await fetch(SHEETS_API_URL, { method: 'GET', cache: 'no-store' });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+
+                const rows = Array.isArray(data.rows) ? data.rows : [];
+                const openingRow = rows.find(r => r.channel === '__SYSTEM_OPENING__');
+                if (openingRow) {
+                    const remoteBase = Number(openingRow.amount);
+                    if (!Number.isNaN(remoteBase)) {
+                        baseOpeningBalance = remoteBase;
+                        localStorage.setItem(OPENING_BAL_KEY, String(baseOpeningBalance));
+                    }
+                }
+
+                allTransactions = rows
+                    .filter(r => r.channel !== '__SYSTEM_OPENING__' && (r.party || r.amount || r.date))
+                    .map(r => ({
+                        date: normalizeSheetDate(r.date || ''),
+                        type: parseTypeFromSheet(r.type),
+                        party: String(r.party || ''),
+                        channel: String(r.channel || ''),
+                        amount: Number(r.amount) || 0
+                    }));
+
+                updateSyncStatus('ok', 'Google Sheet-এর সাথে লাইভ সংযুক্ত');
+                document.getElementById('lastSyncedText').textContent = `সর্বশেষ সিঙ্ক: ${formatNowTimeBn()}`;
+                renderView({ resetInput: !hasUserEditedInput });
+            } catch (err) {
+                updateSyncStatus('error', 'সিঙ্ক করতে সমস্যা হয়েছে');
+                if (!silent) showToast(`ডেটা লোড ব্যর্থ: ${err.message}`, true);
+            } finally {
+                isFetching = false;
+                icon.classList.remove('animate-spin');
+            }
+        }
+
+        document.getElementById('targetDateInput').addEventListener('change', () => {
+            hasUserEditedInput = false;
+            updateQuickDateButtons();
+            renderView({ resetInput: true });
+        });
+
+        document.getElementById('openingAmountInput').addEventListener('input', () => {
+            hasUserEditedInput = true;
+            updatePreview();
+        });
+
+        document.getElementById('openingForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const selectedDate = document.getElementById('targetDateInput').value || getTodayISO();
+            const newOpening = parseFloat(document.getElementById('openingAmountInput').value);
+
+            if (Number.isNaN(newOpening)) {
+                showFeedback('অনুগ্রহ করে সঠিক পরিমাণ লিখুন।', true);
+                return;
+            }
+
+            const newBase = newOpening - getPriorNet(selectedDate);
+            isSaving = true;
+            setSaveBtnState('loading');
+
+            try {
+                const res = await fetch(SHEETS_API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'setOpening',
+                        amount: newBase
+                    })
+                });
+                const json = await res.json();
+                if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
+
+                baseOpeningBalance = newBase;
+                localStorage.setItem(OPENING_BAL_KEY, String(baseOpeningBalance));
+                hasUserEditedInput = false;
+                renderView({ resetInput: true });
+
+                setSaveBtnState('success');
+                document.getElementById('lastSyncedText').textContent = `সর্বশেষ সিঙ্ক: ${formatNowTimeBn()}`;
+                updateSyncStatus('ok', 'Google Sheet-এ লাইভ আপডেট হয়েছে');
+                showFeedback(`সফলভাবে ${formatDateBn(selectedDate)}-এর প্রারম্ভিক জের ${formatBDT(newOpening)} সেট করা হয়েছে! সব ডিভাইসে লাইভ আপডেট হবে।`, false);
+                showToast('প্রারম্ভিক জের লাইভ আপডেট হয়েছে!');
+
+                setTimeout(() => setSaveBtnState('idle'), 1800);
+            } catch (err) {
+                setSaveBtnState('idle');
+                showFeedback(`আপডেট ব্যর্থ হয়েছে: ${err.message}`, true);
+                showToast(`আপডেট ব্যর্থ: ${err.message}`, true);
+            } finally {
+                isSaving = false;
+            }
+        });
+
+        window.onload = function() {
+            document.getElementById('targetDateInput').value = getTodayISO();
+            const savedOpening = localStorage.getItem(OPENING_BAL_KEY);
+            if (savedOpening !== null && !Number.isNaN(parseFloat(savedOpening))) {
+                baseOpeningBalance = parseFloat(savedOpening);
+            }
+            updateQuickDateButtons();
+            fetchSheetData({ silent: false });
+
+            // Keep cPanel synced across devices
+            setInterval(() => {
+                if (document.visibilityState === 'visible' && !isSaving && !hasUserEditedInput) {
+                    fetchSheetData({ silent: true });
+                }
+            }, 10000);
+
+            window.addEventListener('focus', () => {
+                if (!isSaving && !hasUserEditedInput) {
+                    fetchSheetData({ silent: true });
+                }
+            });
+        };
+    </script>
+</body>
+</html>

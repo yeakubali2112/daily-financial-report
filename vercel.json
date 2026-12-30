@@ -1,0 +1,5 @@
+{
+  "rewrites": [
+    { "source": "/cpanel", "destination": "/cpanel.html" }
+  ]
+}
