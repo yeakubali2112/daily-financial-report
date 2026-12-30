@@ -576,6 +576,40 @@
             return allTransactions.filter(tx => !tx.date || tx.date === selectedDate);
         }
 
+        function parseTypeFromSheet(val) {
+            const v = String(val || '').trim().toLowerCase();
+            return (v === 'expense' || v === 'ব্যয়') ? 'expense' : 'income';
+        }
+
+        function formatTypeForSheet(type) {
+            return type === 'expense' ? 'ব্যয়' : 'আয়';
+        }
+
+        function computeRunningBalanceForTx(date, targetId, type, amount) {
+            const opening = baseOpeningBalance + getPriorNet(date);
+            let running = opening;
+            const dayTx = allTransactions.filter(tx => tx.date === date && String(tx.id) !== String(targetId));
+            dayTx.forEach(tx => {
+                const a = Number(tx.amount) || 0;
+                running += tx.type === 'income' ? a : -a;
+            });
+            const amt = Number(amount) || 0;
+            running += type === 'income' ? amt : -amt;
+            return running;
+        }
+
+        function toSheetRowPayload(txPayload, runningBal) {
+            return {
+                'তারিখ': txPayload.date,
+                'ধরন (Type)': formatTypeForSheet(txPayload.type),
+                'কাস্টমার / পার্টি (Party)': txPayload.party,
+                'মাধ্যম (Channel)': txPayload.channel,
+                'পরিমাণ (Amount)': txPayload.amount,
+                'রানিং ব্যালান্স (Running Bal.)': runningBal,
+                'id': txPayload.id
+            };
+        }
+
         async function fetchFromGoogleSheet() {
             updateSheetStatusBadge();
 
@@ -585,14 +619,14 @@
                 const rows = await res.json();
                 if (Array.isArray(rows)) {
                     allTransactions = rows
-                        .filter(r => r.party || r.amount || r.date)
+                        .filter(r => r['কাস্টমার / পার্টি (Party)'] || r['পরিমাণ (Amount)'] || r['তারিখ'] || r.party || r.amount || r.date)
                         .map(r => ({
-                            id: String(r.id || Date.now()),
-                            date: String(r.date || ''),
-                            type: r.type === 'expense' ? 'expense' : 'income',
-                            party: String(r.party || ''),
-                            channel: String(r.channel || ''),
-                            amount: Number(r.amount) || 0
+                            id: String(r.id || r.ID || Date.now()),
+                            date: String(r['তারিখ'] || r.date || ''),
+                            type: parseTypeFromSheet(r['ধরন (Type)'] || r.type),
+                            party: String(r['কাস্টমার / পার্টি (Party)'] || r.party || ''),
+                            channel: String(r['মাধ্যম (Channel)'] || r.channel || ''),
+                            amount: Number(r['পরিমাণ (Amount)'] ?? r.amount) || 0
                         }));
                     syncOpeningBalanceForSelectedDate();
                     renderDashboard();
@@ -968,27 +1002,27 @@
 
             setSaveBtnState('loading', isEditing);
 
+            const runningBal = computeRunningBalanceForTx(
+                txPayload.date,
+                txPayload.id,
+                txPayload.type,
+                txPayload.amount
+            );
+            const sheetRow = toSheetRowPayload(txPayload, runningBal);
+
             try {
                 let res;
                 if (isEditing) {
                     res = await fetch(`${SHEETDB_URL}/id/${encodeURIComponent(txPayload.id)}`, {
                         method: 'PATCH',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            data: {
-                                date: txPayload.date,
-                                type: txPayload.type,
-                                party: txPayload.party,
-                                channel: txPayload.channel,
-                                amount: txPayload.amount
-                            }
-                        })
+                        body: JSON.stringify({ data: sheetRow })
                     });
                 } else {
                     res = await fetch(SHEETDB_URL, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ data: [txPayload] })
+                        body: JSON.stringify({ data: [sheetRow] })
                     });
                 }
 
