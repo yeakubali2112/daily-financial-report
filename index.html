@@ -715,8 +715,22 @@
                 const rows = await dataRes.json();
                 if (Array.isArray(rows)) {
                     if (rows.length > 0) syncSheetKeysFromList(Object.keys(rows[0]));
+
+                    const openingRow = rows.find(r => (r[SHEET_KEYS.channel] || r.channel) === '__SYSTEM_OPENING__');
+                    if (openingRow) {
+                        const remoteBase = Number(openingRow[SHEET_KEYS.amount] ?? openingRow.amount);
+                        if (!Number.isNaN(remoteBase)) {
+                            baseOpeningBalance = remoteBase;
+                            localStorage.setItem(STORAGE_KEYS.OPENING_BAL, String(baseOpeningBalance));
+                        }
+                    }
+
                     allTransactions = rows
-                        .filter(r => r[SHEET_KEYS.party] || r[SHEET_KEYS.amount] || r[SHEET_KEYS.date] || r.party || r.amount || r.date)
+                        .filter(r => {
+                            const ch = r[SHEET_KEYS.channel] || r.channel;
+                            if (ch === '__SYSTEM_OPENING__') return false;
+                            return r[SHEET_KEYS.party] || r[SHEET_KEYS.amount] || r[SHEET_KEYS.date] || r.party || r.amount || r.date;
+                        })
                         .map((r, idx) => ({
                             id: String(idx + 1),
                             date: normalizeSheetDate(r[SHEET_KEYS.date] || r.date || ''),
@@ -1211,7 +1225,7 @@
             modal.classList.remove('flex');
         }
 
-        document.getElementById('openingForm').addEventListener('submit', function(e) {
+        document.getElementById('openingForm').addEventListener('submit', async function(e) {
             e.preventDefault();
             const val = parseFloat(document.getElementById('openingAmountInput').value);
             if (Number.isNaN(val)) {
@@ -1222,6 +1236,35 @@
             localStorage.setItem(STORAGE_KEYS.OPENING_BAL, String(baseOpeningBalance));
             closeOpeningModal();
             renderDashboard();
+
+            // Sync opening balance to Google Sheet so all devices see the exact same value
+            try {
+                const checkRes = await fetch(`${SHEETDB_URL}/search?${encodeURIComponent(SHEET_KEYS.channel)}=__SYSTEM_OPENING__`, { cache: 'no-store' });
+                const existing = checkRes.ok ? await checkRes.json() : [];
+                const openingPayload = {
+                    [SHEET_KEYS.date]: "'1970-01-01",
+                    [SHEET_KEYS.type]: 'জের',
+                    [SHEET_KEYS.party]: 'প্রারম্ভিক জের (System)',
+                    [SHEET_KEYS.channel]: '__SYSTEM_OPENING__',
+                    [SHEET_KEYS.amount]: baseOpeningBalance
+                };
+
+                if (Array.isArray(existing) && existing.length > 0) {
+                    await fetch(`${SHEETDB_URL}/${encodeURIComponent(SHEET_KEYS.channel)}/__SYSTEM_OPENING__?limit=1`, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ data: openingPayload })
+                    });
+                } else {
+                    await fetch(SHEETDB_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ data: [openingPayload] })
+                    });
+                }
+            } catch (err) {
+                showToast(`প্রারম্ভিক জের Google Sheet-এ সেভ করতে সমস্যা হয়েছে: ${err.message}`, 'error');
+            }
         });
 
         window.addEventListener('keydown', (e) => {
