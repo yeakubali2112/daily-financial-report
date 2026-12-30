@@ -254,7 +254,6 @@
                             <th class="py-3 px-4">কাস্টমার / পার্টি (Party)</th>
                             <th class="py-3 px-4 text-center whitespace-nowrap">মাধ্যম (Channel)</th>
                             <th class="py-3 px-4 text-right whitespace-nowrap">পরিমাণ (Amount)</th>
-                            <th class="py-3 px-4 text-right whitespace-nowrap">রানিং ব্যালান্স (Running Bal.)</th>
                             <th class="py-3 px-4 text-center whitespace-nowrap no-print">অ্যাকশন</th>
                         </tr>
                     </thead>
@@ -603,8 +602,7 @@
             type: 'ধরন ',
             party: 'কাস্টমার / পার্টি',
             channel: 'মাধ্যম ',
-            amount: 'পরিমাণ ',
-            running: 'রানিং ব্যালান্স'
+            amount: 'পরিমাণ '
         };
 
         function syncSheetKeysFromList(keys) {
@@ -616,7 +614,6 @@
                 else if (k.startsWith('কাস্টমার') || k === 'party') SHEET_KEYS.party = rawKey;
                 else if (k.startsWith('মাধ্যম') || k === 'channel') SHEET_KEYS.channel = rawKey;
                 else if (k.startsWith('পরিমাণ') || k === 'amount') SHEET_KEYS.amount = rawKey;
-                else if (k.startsWith('রানিং') || k === 'runningBalance') SHEET_KEYS.running = rawKey;
             });
         }
 
@@ -629,14 +626,13 @@
             return s;
         }
 
-        function toSheetRowPayload(txPayload, runningBal) {
+        function toSheetRowPayload(txPayload) {
             return {
                 [SHEET_KEYS.date]: `'${txPayload.date}`,
                 [SHEET_KEYS.type]: formatTypeForSheet(txPayload.type),
                 [SHEET_KEYS.party]: txPayload.party,
                 [SHEET_KEYS.channel]: txPayload.channel,
-                [SHEET_KEYS.amount]: txPayload.amount,
-                [SHEET_KEYS.running]: runningBal
+                [SHEET_KEYS.amount]: txPayload.amount
             };
         }
 
@@ -882,9 +878,6 @@
                     <td class="py-3 px-4 text-right whitespace-nowrap text-[15px] font-semibold text-slate-800">
                         ${formatAmountBn(tx.amount)}
                     </td>
-                    <td class="py-3 px-4 text-right whitespace-nowrap text-[15px] font-bold ${tx.runningBalance < 0 ? 'text-rose-600' : 'text-slate-900'}">
-                        ${formatAmountBn(tx.runningBalance)}
-                    </td>
                     <td class="py-2.5 px-4 text-center whitespace-nowrap no-print">
                         <div class="inline-flex items-center justify-center gap-1">
                             <button 
@@ -1040,13 +1033,7 @@
 
             setSaveBtnState('loading', isEditing);
 
-            const runningBal = computeRunningBalanceForTx(
-                txPayload.date,
-                txPayload.id,
-                txPayload.type,
-                txPayload.amount
-            );
-            const sheetRow = toSheetRowPayload(txPayload, runningBal);
+            const sheetRow = toSheetRowPayload(txPayload);
 
             try {
                 let res;
