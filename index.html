@@ -55,13 +55,14 @@
         @media print {
             @page {
                 size: A4 portrait;
-                margin: 12mm;
+                margin: 10mm 11mm;
             }
             body {
                 background-color: #ffffff !important;
-                color: #000000 !important;
+                color: #0f172a !important;
                 -webkit-print-color-adjust: exact !important;
                 print-color-adjust: exact !important;
+                font-size: 11px !important;
             }
             .no-print {
                 display: none !important;
@@ -69,10 +70,27 @@
             .print-only {
                 display: flex !important;
             }
+            .print-block {
+                display: block !important;
+            }
+            .print-grid {
+                display: grid !important;
+            }
+            .print-container {
+                max-width: 100% !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
             .print-card {
                 box-shadow: none !important;
                 border: 1px solid #cbd5e1 !important;
-                break-inside: avoid;
+                border-radius: 10px !important;
+                overflow: visible !important;
+            }
+            .print-card-header {
+                padding: 10px 14px !important;
+                background-color: #f8fafc !important;
+                border-bottom: 1px solid #cbd5e1 !important;
             }
             .print-input {
                 border: none !important;
@@ -83,8 +101,39 @@
             .print-table-container {
                 overflow: visible !important;
             }
+            .print-table thead {
+                display: table-header-group !important;
+            }
+            .print-table thead tr {
+                background-color: #0f766e !important;
+                color: #ffffff !important;
+            }
+            .print-table th {
+                padding: 8px 10px !important;
+                font-size: 10.5px !important;
+                border-bottom: 1px solid #0f766e !important;
+            }
+            .print-table td {
+                padding: 7px 10px !important;
+                font-size: 10.5px !important;
+                border-bottom: 1px solid #e2e8f0 !important;
+            }
+            .print-table tbody tr:nth-child(even) {
+                background-color: #f8fafc !important;
+            }
+            .print-table tr {
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
+            }
+            .print-tfoot {
+                display: table-row-group !important;
+            }
+            .print-empty {
+                padding: 24px 12px !important;
+            }
             .print-break-inside {
-                break-inside: avoid;
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
             }
         }
     </style>
@@ -95,7 +144,7 @@
     <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 no-print pointer-events-none"></div>
 
     <!-- Main Container -->
-    <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex-grow">
+    <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex-grow print-container">
         
         <!-- ==================== HEADER SECTION ==================== -->
         <header class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6 mb-6 no-print">
@@ -203,14 +252,87 @@
             </div>
         </section>
 
+        <!-- ==================== BRANDED PRINT HEADER & SUMMARY ==================== -->
+        <div class="hidden print-block mb-4 print-break-inside">
+            <!-- Top Logo & Report Title Bar -->
+            <div class="flex items-center justify-between gap-4 pb-3 border-b-[3px] border-teal-700">
+                <div class="flex items-center gap-3.5">
+                    <img src="flyoval-logo.png" alt="FlyOval Logo" class="h-11 w-auto object-contain shrink-0" />
+                    <div class="h-9 w-px bg-slate-300"></div>
+                    <div>
+                        <h1 class="text-xl font-bold text-slate-900 tracking-tight leading-tight">
+                            FlyOval – Daily Financial Report
+                        </h1>
+                        <p class="text-[11px] text-slate-600 font-medium mt-0.5">
+                            দৈনন্দিন আয়-ব্যয় ও নগদ প্রবাহের হিসাব প্রতিবেদন
+                        </p>
+                    </div>
+                </div>
+                <div class="text-right text-[10.5px] leading-relaxed bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 shrink-0">
+                    <div><span class="text-slate-500 font-medium">প্রতিবেদনের তারিখ:</span> <strong id="printReportDate" class="text-slate-900 font-bold">—</strong></div>
+                    <div><span class="text-slate-500 font-medium">ফিল্টার:</span> <strong id="printFilterLabel" class="text-teal-800 font-semibold">সব</strong></div>
+                    <div class="text-[9.5px] text-slate-500">প্রিন্ট: <span id="printGeneratedAt">—</span></div>
+                </div>
+            </div>
+
+            <!-- Executive Summary KPI Cards (Selected Date) -->
+            <div class="grid grid-cols-5 gap-2.5 mt-3.5">
+                <div class="border border-slate-200 border-t-[3px] border-t-slate-500 rounded-lg px-3 py-2 bg-slate-50/60">
+                    <div class="text-[10px] font-semibold text-slate-500">প্রারম্ভিক জের</div>
+                    <div id="printOpeningBalance" class="text-sm font-bold text-slate-800 mt-0.5">৳ ০</div>
+                </div>
+                <div class="border border-emerald-200 border-t-[3px] border-t-emerald-600 rounded-lg px-3 py-2 bg-emerald-50/50">
+                    <div class="text-[10px] font-semibold text-emerald-700">মোট আয়</div>
+                    <div id="printTotalIncome" class="text-sm font-bold text-emerald-700 mt-0.5">৳ ০</div>
+                </div>
+                <div class="border border-rose-200 border-t-[3px] border-t-rose-600 rounded-lg px-3 py-2 bg-rose-50/50">
+                    <div class="text-[10px] font-semibold text-rose-700">মোট ব্যয়</div>
+                    <div id="printTotalExpense" class="text-sm font-bold text-rose-700 mt-0.5">৳ ০</div>
+                </div>
+                <div class="border border-indigo-200 border-t-[3px] border-t-indigo-600 rounded-lg px-3 py-2 bg-indigo-50/50">
+                    <div class="text-[10px] font-semibold text-indigo-700">নিট প্রবাহ</div>
+                    <div id="printNetFlow" class="text-sm font-bold text-indigo-700 mt-0.5">৳ ০</div>
+                </div>
+                <div class="border border-teal-300 border-t-[3px] border-t-teal-700 rounded-lg px-3 py-2 bg-teal-50/70">
+                    <div class="text-[10px] font-semibold text-teal-800">সমাপনী জের</div>
+                    <div id="printClosingBalance" class="text-sm font-bold text-teal-900 mt-0.5">৳ ০</div>
+                </div>
+            </div>
+
+            <!-- Owner Account Summary Strip (ANM NAZMUL ISLAM) -->
+            <div class="flex items-center justify-between gap-3 mt-2.5 px-3.5 py-2 rounded-lg border border-slate-200 bg-slate-50 text-[10.5px]">
+                <div class="font-bold text-slate-700">ওনার হিসাব <span class="font-medium text-slate-500">(ANM NAZMUL ISLAM — সর্বমোট)</span></div>
+                <div class="flex items-center gap-4">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-teal-600"></span>
+                        <span class="text-slate-600 font-medium">Owner Receive:</span>
+                        <strong id="printOwnerReceive" class="text-teal-800 font-bold">৳ ০</strong>
+                    </div>
+                    <div class="h-3.5 w-px bg-slate-300"></div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                        <span class="text-slate-600 font-medium">Owner Pay:</span>
+                        <strong id="printOwnerPay" class="text-amber-800 font-bold">৳ ০</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- ==================== TRANSACTION LEDGER TABLE ==================== -->
         <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden print-card">
             
             <!-- Table Header & Controls -->
-            <div class="p-5 border-b border-slate-200/80 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <h2 class="text-lg font-bold text-slate-800">লেনদেনের তালিকা</h2>
-                    <p id="ledgerSubtitle" class="text-xs text-slate-500">সকল আয় ও ব্যয়ের বিস্তারিত বিবরণ</p>
+            <div class="p-5 border-b border-slate-200/80 flex flex-col md:flex-row md:items-center justify-between gap-4 print-card-header">
+                <div class="flex-grow flex items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800 leading-tight">লেনদেনের তালিকা</h2>
+                        <p id="ledgerSubtitle" class="text-xs text-slate-500 no-print">সকল আয় ও ব্যয়ের বিস্তারিত বিবরণ</p>
+                        <p class="hidden print-block text-[10px] text-slate-500 mt-0.5">নির্বাচিত তারিখের আয় ও ব্যয়ের বিস্তারিত বিবরণ</p>
+                    </div>
+                    <div class="hidden print-only items-center gap-1.5 px-2.5 py-1 rounded-md bg-white border border-slate-200 text-[10.5px] font-semibold text-slate-700">
+                        <span>মোট লেনদেন:</span>
+                        <strong id="printTxCount" class="text-teal-800 font-bold">০ টি</strong>
+                    </div>
                 </div>
 
                 <!-- Filters, Search & Clear All (Hidden on Print) -->
@@ -268,7 +390,7 @@
 
             <!-- Responsive Table Wrapper -->
             <div class="overflow-x-auto print-table-container">
-                <table class="w-full text-left border-collapse">
+                <table class="w-full text-left border-collapse print-table">
                     <thead>
                         <tr class="bg-teal-700 text-white text-xs font-bold tracking-wide">
                             <th class="py-3 px-4 whitespace-nowrap">তারিখ</th>
@@ -282,34 +404,65 @@
                     <tbody id="transactionTableBody" class="divide-y divide-slate-200 text-sm">
                         <!-- Rows populated dynamically by JS -->
                     </tbody>
+                    <tfoot id="printTableFooter" class="hidden">
+                        <tr class="bg-slate-50 border-t-2 border-teal-700 text-[10.5px] font-bold text-slate-800">
+                            <td colspan="3" class="py-2.5 px-3">
+                                মোট তালিকাভুক্ত হিসাব (<span id="printFooterCount">০</span> টি লেনদেন)
+                            </td>
+                            <td colspan="2" class="py-2.5 px-3 text-right whitespace-nowrap">
+                                <span class="text-emerald-700 mr-3">আয়: <span id="printFooterIncome">৳ ০</span></span>
+                                <span class="text-rose-700">ব্যয়: <span id="printFooterExpense">৳ ০</span></span>
+                            </td>
+                        </tr>
+                    </tfoot>
                 </table>
             </div>
 
             <!-- Empty State -->
-            <div id="emptyState" class="hidden py-12 px-4 text-center">
+            <div id="emptyState" class="hidden py-12 px-4 text-center print-empty">
                 <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
                     </svg>
                 </div>
                 <p class="text-slate-600 font-semibold">কোনো লেনদেন পাওয়া যায়নি</p>
-                <p class="text-xs text-slate-400 mt-1">নতুন লেনদেন যোগ করুন অথবা ফিল্টার পরিবর্তন করুন।</p>
+                <p class="text-xs text-slate-400 mt-1 no-print">নতুন লেনদেন যোগ করুন অথবা ফিল্টার পরিবর্তন করুন।</p>
+                <p class="hidden print-block text-[10.5px] text-slate-500 mt-1">নির্বাচিত তারিখে কোনো লেনদেন নথিভুক্ত নেই।</p>
             </div>
         </section>
 
         <!-- ==================== PRINT SIGNATURE FOOTER ==================== -->
-        <footer class="hidden print-only justify-between items-end mt-16 pt-8 px-4">
-            <div class="text-center w-52">
-                <div class="border-t border-slate-400 pt-2 text-sm font-semibold text-slate-800">
-                    প্রস্তুতকারকের স্বাক্ষর
+        <footer class="hidden print-block mt-12 pt-4 print-break-inside">
+            <div class="grid grid-cols-3 gap-8 px-2 mb-6">
+                <div class="text-center">
+                    <div class="h-10"></div>
+                    <div class="border-t border-slate-400 pt-1.5 text-[11px] font-bold text-slate-800">
+                        প্রস্তুতকারকের স্বাক্ষর
+                    </div>
+                    <div class="text-[9.5px] text-slate-500 mt-0.5">নাম, তারিখ ও সিল</div>
                 </div>
-                <div class="text-xs text-slate-500 mt-0.5">তারিখ ও সিল</div>
+                <div class="text-center">
+                    <div class="h-10"></div>
+                    <div class="border-t border-slate-400 pt-1.5 text-[11px] font-bold text-slate-800">
+                        হিসাবরক্ষকের স্বাক্ষর
+                    </div>
+                    <div class="text-[9.5px] text-slate-500 mt-0.5">নাম, তারিখ ও সিল</div>
+                </div>
+                <div class="text-center">
+                    <div class="h-10"></div>
+                    <div class="border-t border-slate-400 pt-1.5 text-[11px] font-bold text-slate-800">
+                        অনুমোদনকারীর স্বাক্ষর
+                    </div>
+                    <div class="text-[9.5px] text-slate-500 mt-0.5">নাম, তারিখ ও সিল</div>
+                </div>
             </div>
-            <div class="text-center w-52">
-                <div class="border-t border-slate-400 pt-2 text-sm font-semibold text-slate-800">
-                    অনুমোদনকারীর স্বাক্ষর
+            <div class="flex items-center justify-between pt-2.5 border-t border-slate-200 text-[9.5px] text-slate-500">
+                <div class="flex items-center gap-2">
+                    <img src="flyoval-logo.png" alt="FlyOval" class="h-4 w-auto object-contain opacity-80" />
+                    <span class="font-semibold text-slate-600">FlyOval – Daily Financial Report</span>
+                    <span>• স্বয়ংক্রিয়ভাবে প্রস্তুতকৃত প্রতিবেদন</span>
                 </div>
-                <div class="text-xs text-slate-500 mt-0.5">তারিখ ও সিল</div>
+                <div>প্রিন্ট সময়: <span id="printFooterTimestamp">—</span></div>
             </div>
         </footer>
 
@@ -892,6 +1045,67 @@
             if (ownerPayEl) ownerPayEl.textContent = formatBDT(ownerPay);
         }
 
+        function updatePrintSummary(filteredList) {
+            const selectedDate = document.getElementById('reportDateInput').value || getTodayISO();
+            const dayTx = allTransactions.filter(tx => !tx.date || tx.date === selectedDate);
+            const opening = getOpeningBalanceForSelectedDate();
+            const dayIncome = dayTx.filter(tx => tx.type === 'income').reduce((s, tx) => s + (Number(tx.amount) || 0), 0);
+            const dayExpense = dayTx.filter(tx => tx.type === 'expense').reduce((s, tx) => s + (Number(tx.amount) || 0), 0);
+            const dayNet = dayIncome - dayExpense;
+            const closing = opening + dayNet;
+
+            const ownerTx = allTransactions.filter(tx => isOwnerParty(tx.party || tx.description));
+            const ownerPay = ownerTx.filter(tx => tx.type === 'income').reduce((s, tx) => s + (Number(tx.amount) || 0), 0);
+            const ownerReceive = ownerTx.filter(tx => tx.type === 'expense').reduce((s, tx) => s + (Number(tx.amount) || 0), 0);
+
+            const filterNames = { all: 'সব (আয় ও ব্যয়)', income: 'শুধু আয়', expense: 'শুধু ব্যয়' };
+            const nowStr = `${formatDateBn(getTodayISO())}, ${formatTimeBn(getCurrentTimeStr())}`;
+
+            const setText = (id, text) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = text;
+            };
+
+            setText('printReportDate', formatDateBn(selectedDate));
+            setText('printFilterLabel', filterNames[currentFilter] || 'সব');
+            setText('printGeneratedAt', nowStr);
+            setText('printFooterTimestamp', nowStr);
+
+            setText('printOpeningBalance', formatBDT(opening));
+            setText('printTotalIncome', formatBDT(dayIncome));
+            setText('printTotalExpense', formatBDT(dayExpense));
+            const netEl = document.getElementById('printNetFlow');
+            if (netEl) {
+                netEl.textContent = `${dayNet > 0 ? '+' : ''}${formatBDT(dayNet)}`;
+                netEl.className = `text-sm font-bold mt-0.5 ${dayNet < 0 ? 'text-rose-700' : 'text-indigo-700'}`;
+            }
+            const closeEl = document.getElementById('printClosingBalance');
+            if (closeEl) {
+                closeEl.textContent = formatBDT(closing);
+                closeEl.className = `text-sm font-bold mt-0.5 ${closing < 0 ? 'text-rose-700' : 'text-teal-900'}`;
+            }
+
+            setText('printOwnerReceive', formatBDT(ownerReceive));
+            setText('printOwnerPay', formatBDT(ownerPay));
+
+            const rows = Array.isArray(filteredList) ? filteredList : dayTx;
+            setText('printTxCount', `${toBengaliDigits(rows.length)} টি`);
+
+            const tfoot = document.getElementById('printTableFooter');
+            if (tfoot) {
+                if (rows.length > 0) {
+                    tfoot.className = 'hidden print-tfoot';
+                    const fInc = rows.filter(tx => tx.type === 'income').reduce((s, tx) => s + (Number(tx.amount) || 0), 0);
+                    const fExp = rows.filter(tx => tx.type === 'expense').reduce((s, tx) => s + (Number(tx.amount) || 0), 0);
+                    setText('printFooterCount', toBengaliDigits(rows.length));
+                    setText('printFooterIncome', formatBDT(fInc));
+                    setText('printFooterExpense', formatBDT(fExp));
+                } else {
+                    tfoot.className = 'hidden';
+                }
+            }
+        }
+
         // Update all Dashboard Components
         function renderDashboard() {
             const transactions = getActiveTransactions();
@@ -927,6 +1141,8 @@
                     (tx.date || '').toLowerCase().includes(q);
                 return matchesType && matchesSearch;
             });
+
+            updatePrintSummary(filtered);
 
             if (filtered.length === 0) {
                 emptyState.classList.remove('hidden');
@@ -1229,6 +1445,10 @@
             } catch (err) {
                 showToast(`প্রারম্ভিক জের Google Sheet-এ সেভ করতে সমস্যা হয়েছে: ${err.message}`, 'error');
             }
+        });
+
+        window.addEventListener('beforeprint', () => {
+            renderTable(getActiveTransactions());
         });
 
         window.addEventListener('keydown', (e) => {
