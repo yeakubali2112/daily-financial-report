@@ -598,15 +598,39 @@
             return running;
         }
 
+        let SHEET_KEYS = {
+            date: 'তারিখ',
+            type: 'ধরন ',
+            party: 'কাস্টমার / পার্টি',
+            channel: 'মাধ্যম ',
+            amount: 'পরিমাণ ',
+            running: 'রানিং ব্যালান্স',
+            id: 'id'
+        };
+
+        function syncSheetKeysFromRow(row) {
+            if (!row || typeof row !== 'object') return;
+            Object.keys(row).forEach(rawKey => {
+                const k = rawKey.trim();
+                if (k === 'তারিখ' || k === 'date') SHEET_KEYS.date = rawKey;
+                else if (k.startsWith('ধরন') || k === 'type') SHEET_KEYS.type = rawKey;
+                else if (k.startsWith('কাস্টমার') || k === 'party') SHEET_KEYS.party = rawKey;
+                else if (k.startsWith('মাধ্যম') || k === 'channel') SHEET_KEYS.channel = rawKey;
+                else if (k.startsWith('পরিমাণ') || k === 'amount') SHEET_KEYS.amount = rawKey;
+                else if (k.startsWith('রানিং') || k === 'runningBalance') SHEET_KEYS.running = rawKey;
+                else if (k.toLowerCase() === 'id') SHEET_KEYS.id = rawKey;
+            });
+        }
+
         function toSheetRowPayload(txPayload, runningBal) {
             return {
-                'তারিখ': txPayload.date,
-                'ধরন (Type)': formatTypeForSheet(txPayload.type),
-                'কাস্টমার / পার্টি (Party)': txPayload.party,
-                'মাধ্যম (Channel)': txPayload.channel,
-                'পরিমাণ (Amount)': txPayload.amount,
-                'রানিং ব্যালান্স (Running Bal.)': runningBal,
-                'id': txPayload.id
+                [SHEET_KEYS.date]: txPayload.date,
+                [SHEET_KEYS.type]: formatTypeForSheet(txPayload.type),
+                [SHEET_KEYS.party]: txPayload.party,
+                [SHEET_KEYS.channel]: txPayload.channel,
+                [SHEET_KEYS.amount]: txPayload.amount,
+                [SHEET_KEYS.running]: runningBal,
+                [SHEET_KEYS.id]: txPayload.id
             };
         }
 
@@ -618,15 +642,16 @@
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 const rows = await res.json();
                 if (Array.isArray(rows)) {
+                    if (rows.length > 0) syncSheetKeysFromRow(rows[0]);
                     allTransactions = rows
-                        .filter(r => r['কাস্টমার / পার্টি (Party)'] || r['পরিমাণ (Amount)'] || r['তারিখ'] || r.party || r.amount || r.date)
+                        .filter(r => r[SHEET_KEYS.party] || r[SHEET_KEYS.amount] || r[SHEET_KEYS.date] || r.party || r.amount || r.date)
                         .map(r => ({
-                            id: String(r.id || r.ID || Date.now()),
-                            date: String(r['তারিখ'] || r.date || ''),
-                            type: parseTypeFromSheet(r['ধরন (Type)'] || r.type),
-                            party: String(r['কাস্টমার / পার্টি (Party)'] || r.party || ''),
-                            channel: String(r['মাধ্যম (Channel)'] || r.channel || ''),
-                            amount: Number(r['পরিমাণ (Amount)'] ?? r.amount) || 0
+                            id: String(r[SHEET_KEYS.id] || r.id || r.ID || Date.now()),
+                            date: String(r[SHEET_KEYS.date] || r.date || ''),
+                            type: parseTypeFromSheet(r[SHEET_KEYS.type] || r.type),
+                            party: String(r[SHEET_KEYS.party] || r.party || ''),
+                            channel: String(r[SHEET_KEYS.channel] || r.channel || ''),
+                            amount: Number(r[SHEET_KEYS.amount] ?? r.amount) || 0
                         }));
                     syncOpeningBalanceForSelectedDate();
                     renderDashboard();
