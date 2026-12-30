@@ -485,7 +485,7 @@
 
     <!-- ==================== JAVASCRIPT LOGIC ==================== -->
     <script>
-        const SHEETDB_URL = 'https://sheetdb.io/api/v1/ahkkz4ucfo31h';
+        const SHEETS_API_URL = '/api/sheets';
 
         const STORAGE_KEYS = {
             OPENING_BAL: 'dfr_opening_balance'
@@ -660,26 +660,6 @@
             return running;
         }
 
-        let SHEET_KEYS = {
-            date: 'তারিখ',
-            type: 'ধরন ',
-            party: 'কাস্টমার / পার্টি',
-            channel: 'মাধ্যম ',
-            amount: 'পরিমাণ '
-        };
-
-        function syncSheetKeysFromList(keys) {
-            if (!Array.isArray(keys)) return;
-            keys.forEach(rawKey => {
-                const k = String(rawKey).trim();
-                if (k === 'তারিখ' || k === 'date') SHEET_KEYS.date = rawKey;
-                else if (k.startsWith('ধরন') || k === 'type') SHEET_KEYS.type = rawKey;
-                else if (k.startsWith('কাস্টমার') || k === 'party') SHEET_KEYS.party = rawKey;
-                else if (k.startsWith('মাধ্যম') || k === 'channel') SHEET_KEYS.channel = rawKey;
-                else if (k.startsWith('পরিমাণ') || k === 'amount') SHEET_KEYS.amount = rawKey;
-            });
-        }
-
         function normalizeSheetDate(val) {
             const s = String(val || '').trim().replace(/^'/, '');
             if (/^\d{5}$/.test(s)) {
@@ -689,54 +669,37 @@
             return s;
         }
 
-        function toSheetRowPayload(txPayload) {
-            return {
-                [SHEET_KEYS.date]: `'${txPayload.date}`,
-                [SHEET_KEYS.type]: formatTypeForSheet(txPayload.type),
-                [SHEET_KEYS.party]: txPayload.party,
-                [SHEET_KEYS.channel]: txPayload.channel,
-                [SHEET_KEYS.amount]: txPayload.amount
-            };
-        }
-
         async function fetchFromGoogleSheet() {
             updateSheetStatusBadge();
 
             try {
-                const dataRes = await fetch(SHEETDB_URL, { method: 'GET', cache: 'no-store' });
-                if (!dataRes.ok) throw new Error(`HTTP ${dataRes.status}`);
-                const rows = await dataRes.json();
-                if (Array.isArray(rows)) {
-                    if (rows.length > 0) syncSheetKeysFromList(Object.keys(rows[0]));
+                const dataRes = await fetch(SHEETS_API_URL, { method: 'GET', cache: 'no-store' });
+                const data = await dataRes.json();
+                if (!dataRes.ok) throw new Error(data.error || `HTTP ${dataRes.status}`);
 
-                    const openingRow = rows.find(r => (r[SHEET_KEYS.channel] || r.channel) === '__SYSTEM_OPENING__');
-                    if (openingRow) {
-                        const remoteBase = Number(openingRow[SHEET_KEYS.amount] ?? openingRow.amount);
-                        if (!Number.isNaN(remoteBase)) {
-                            baseOpeningBalance = remoteBase;
-                            localStorage.setItem(STORAGE_KEYS.OPENING_BAL, String(baseOpeningBalance));
-                        }
+                const rows = Array.isArray(data.rows) ? data.rows : [];
+                const openingRow = rows.find(r => r.channel === '__SYSTEM_OPENING__');
+                if (openingRow) {
+                    const remoteBase = Number(openingRow.amount);
+                    if (!Number.isNaN(remoteBase)) {
+                        baseOpeningBalance = remoteBase;
+                        localStorage.setItem(STORAGE_KEYS.OPENING_BAL, String(baseOpeningBalance));
                     }
-
-                    allTransactions = rows
-                        .filter(r => {
-                            const ch = r[SHEET_KEYS.channel] || r.channel;
-                            if (ch === '__SYSTEM_OPENING__') return false;
-                            return r[SHEET_KEYS.party] || r[SHEET_KEYS.amount] || r[SHEET_KEYS.date] || r.party || r.amount || r.date;
-                        })
-                        .map((r, idx) => ({
-                            id: String(idx + 1),
-                            date: normalizeSheetDate(r[SHEET_KEYS.date] || r.date || ''),
-                            type: parseTypeFromSheet(r[SHEET_KEYS.type] || r.type),
-                            party: String(r[SHEET_KEYS.party] || r.party || ''),
-                            channel: String(r[SHEET_KEYS.channel] || r.channel || ''),
-                            amount: Number(r[SHEET_KEYS.amount] ?? r.amount) || 0
-                        }));
-                    syncOpeningBalanceForSelectedDate();
-                    renderDashboard();
-                } else {
-                    throw new Error('Google Sheet থেকে সঠিক ডাটা পাওয়া যায়নি');
                 }
+
+                allTransactions = rows
+                    .filter(r => r.channel !== '__SYSTEM_OPENING__' && (r.party || r.amount || r.date))
+                    .map(r => ({
+                        id: String(r.rowIndex),
+                        rowIndex: Number(r.rowIndex),
+                        date: normalizeSheetDate(r.date || ''),
+                        type: parseTypeFromSheet(r.type),
+                        party: String(r.party || ''),
+                        channel: String(r.channel || ''),
+                        amount: Number(r.amount) || 0
+                    }));
+                syncOpeningBalanceForSelectedDate();
+                renderDashboard();
             } catch (err) {
                 showToast(`Google Sheet থেকে ডাটা আনা যায়নি: ${err.message}`, 'error');
             }
@@ -1136,27 +1099,24 @@
 
             setSaveBtnState('loading', isEditing);
 
-            const sheetRow = toSheetRowPayload(txPayload);
-
             try {
-                let res;
-                if (isEditing) {
-                    const originalTx = allTransactions.find(item => String(item.id) === String(editingTransactionId));
-                    const matchVal = originalTx ? String(originalTx.amount) : String(txPayload.amount);
-                    res = await fetch(`${SHEETDB_URL}/${encodeURIComponent(SHEET_KEYS.amount)}/${encodeURIComponent(matchVal)}?limit=1`, {
-                        method: 'PATCH',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ data: sheetRow })
-                    });
-                } else {
-                    res = await fetch(SHEETDB_URL, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ data: [sheetRow] })
-                    });
-                }
+                const originalTx = isEditing ? allTransactions.find(item => String(item.id) === String(editingTransactionId)) : null;
+                const res = await fetch(SHEETS_API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: isEditing ? 'update' : 'add',
+                        rowIndex: originalTx ? originalTx.rowIndex : undefined,
+                        date: txPayload.date,
+                        type: formatTypeForSheet(txPayload.type),
+                        party: txPayload.party,
+                        channel: txPayload.channel,
+                        amount: txPayload.amount
+                    })
+                });
+                const json = await res.json();
+                if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
 
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 setSaveBtnState('success', isEditing);
                 await fetchFromGoogleSheet();
                 setTimeout(() => {
@@ -1174,10 +1134,16 @@
             const targetTx = allTransactions.find(item => String(item.id) === String(id));
             if (!targetTx) return;
             try {
-                const res = await fetch(`${SHEETDB_URL}/${encodeURIComponent(SHEET_KEYS.amount)}/${encodeURIComponent(String(targetTx.amount))}?limit=1`, {
-                    method: 'DELETE'
+                const res = await fetch(SHEETS_API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'delete',
+                        rowIndex: targetTx.rowIndex
+                    })
                 });
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const json = await res.json();
+                if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
                 await fetchFromGoogleSheet();
             } catch (err) {
                 showToast(`মুছতে সমস্যা হয়েছে: ${err.message}`, 'error');
@@ -1232,29 +1198,16 @@
 
             // Sync opening balance to Google Sheet so all devices see the exact same value
             try {
-                const checkRes = await fetch(`${SHEETDB_URL}/search?${encodeURIComponent(SHEET_KEYS.channel)}=__SYSTEM_OPENING__`, { cache: 'no-store' });
-                const existing = checkRes.ok ? await checkRes.json() : [];
-                const openingPayload = {
-                    [SHEET_KEYS.date]: "'1970-01-01",
-                    [SHEET_KEYS.type]: 'জের',
-                    [SHEET_KEYS.party]: 'প্রারম্ভিক জের (System)',
-                    [SHEET_KEYS.channel]: '__SYSTEM_OPENING__',
-                    [SHEET_KEYS.amount]: baseOpeningBalance
-                };
-
-                if (Array.isArray(existing) && existing.length > 0) {
-                    await fetch(`${SHEETDB_URL}/${encodeURIComponent(SHEET_KEYS.channel)}/__SYSTEM_OPENING__?limit=1`, {
-                        method: 'PATCH',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ data: openingPayload })
-                    });
-                } else {
-                    await fetch(SHEETDB_URL, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ data: [openingPayload] })
-                    });
-                }
+                const res = await fetch(SHEETS_API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'setOpening',
+                        amount: baseOpeningBalance
+                    })
+                });
+                const json = await res.json();
+                if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
             } catch (err) {
                 showToast(`প্রারম্ভিক জের Google Sheet-এ সেভ করতে সমস্যা হয়েছে: ${err.message}`, 'error');
             }
