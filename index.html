@@ -704,8 +704,8 @@
 
             try {
                 const [keysRes, dataRes] = await Promise.all([
-                    fetch(`${SHEETDB_URL}/keys`, { method: 'GET' }),
-                    fetch(SHEETDB_URL, { method: 'GET' })
+                    fetch(`${SHEETDB_URL}/keys`, { method: 'GET', cache: 'no-store' }),
+                    fetch(SHEETDB_URL, { method: 'GET', cache: 'no-store' })
                 ]);
                 if (keysRes.ok) {
                     const keys = await keysRes.json();
@@ -1248,6 +1248,20 @@
             }
 
             fetchFromGoogleSheet();
+
+            // Auto-sync with Google Sheet across all devices when tab is focused or every 30s
+            window.addEventListener('focus', () => {
+                if (!editingTransactionId && !editingOpeningTargetDate) {
+                    fetchFromGoogleSheet();
+                }
+            });
+            setInterval(() => {
+                const txOpen = !document.getElementById('transactionModal').classList.contains('hidden');
+                const openBalOpen = !document.getElementById('openingModal').classList.contains('hidden');
+                if (!txOpen && !openBalOpen) {
+                    fetchFromGoogleSheet();
+                }
+            }, 30000);
         };
     </script>
 </body>
