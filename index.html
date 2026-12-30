@@ -1039,8 +1039,8 @@
                 let res;
                 if (isEditing) {
                     const originalTx = allTransactions.find(item => String(item.id) === String(editingTransactionId));
-                    const matchVal = originalTx ? originalTx.party : txPayload.party;
-                    res = await fetch(`${SHEETDB_URL}/${encodeURIComponent(SHEET_KEYS.party)}/${encodeURIComponent(matchVal)}?limit=1`, {
+                    const matchVal = originalTx ? String(originalTx.amount) : String(txPayload.amount);
+                    res = await fetch(`${SHEETDB_URL}/${encodeURIComponent(SHEET_KEYS.amount)}/${encodeURIComponent(matchVal)}?limit=1`, {
                         method: 'PATCH',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ data: sheetRow })
@@ -1071,7 +1071,7 @@
             const targetTx = allTransactions.find(item => String(item.id) === String(id));
             if (!targetTx) return;
             try {
-                const res = await fetch(`${SHEETDB_URL}/${encodeURIComponent(SHEET_KEYS.party)}/${encodeURIComponent(targetTx.party)}?limit=1`, {
+                const res = await fetch(`${SHEETDB_URL}/${encodeURIComponent(SHEET_KEYS.amount)}/${encodeURIComponent(String(targetTx.amount))}?limit=1`, {
                     method: 'DELETE'
                 });
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
