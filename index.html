@@ -620,9 +620,18 @@
             });
         }
 
+        function normalizeSheetDate(val) {
+            const s = String(val || '').trim().replace(/^'/, '');
+            if (/^\d{5}$/.test(s)) {
+                const epochMs = Date.UTC(1899, 11, 30);
+                return new Date(epochMs + Number(s) * 86400000).toISOString().slice(0, 10);
+            }
+            return s;
+        }
+
         function toSheetRowPayload(txPayload, runningBal) {
             return {
-                [SHEET_KEYS.date]: txPayload.date,
+                [SHEET_KEYS.date]: `'${txPayload.date}`,
                 [SHEET_KEYS.type]: formatTypeForSheet(txPayload.type),
                 [SHEET_KEYS.party]: txPayload.party,
                 [SHEET_KEYS.channel]: txPayload.channel,
@@ -651,7 +660,7 @@
                         .filter(r => r[SHEET_KEYS.party] || r[SHEET_KEYS.amount] || r[SHEET_KEYS.date] || r.party || r.amount || r.date)
                         .map((r, idx) => ({
                             id: String(idx + 1),
-                            date: String(r[SHEET_KEYS.date] || r.date || ''),
+                            date: normalizeSheetDate(r[SHEET_KEYS.date] || r.date || ''),
                             type: parseTypeFromSheet(r[SHEET_KEYS.type] || r.type),
                             party: String(r[SHEET_KEYS.party] || r.party || ''),
                             channel: String(r[SHEET_KEYS.channel] || r.channel || ''),
