@@ -270,6 +270,85 @@ module.exports = async function handler(req, res) {
         return res.status(200).json({ status: 'success' });
       }
 
+      if (action === 'setChannels') {
+        if (!process.env.CPANEL_PASSWORD) {
+          return res.status(503).json({ error: 'CPANEL_PASSWORD is not configured on Vercel.' });
+        }
+        if (!isAuthenticatedRequest(req)) {
+          return res.status(401).json({ error: 'Unauthorized: please login at /cpanel.' });
+        }
+
+        const rawList = Array.isArray(body.channels) ? body.channels : null;
+        if (!rawList) {
+          return res.status(400).json({ error: 'channels must be an array' });
+        }
+
+        const seen = new Set();
+        const cleaned = [];
+        for (const item of rawList) {
+          const name = String(item || '').trim().slice(0, 80);
+          if (!name) continue;
+          const key = name.toLowerCase();
+          if (seen.has(key)) continue;
+          seen.add(key);
+          cleaned.push(name);
+          if (cleaned.length >= 200) break;
+        }
+
+        if (cleaned.length === 0) {
+          return res.status(400).json({ error: 'অন্তত একটি মাধ্যম (Channel) থাকতে হবে।' });
+        }
+
+        const range = sheetRange(title, 'A1:E');
+        const getRes = await fetch(
+          `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${range}?valueRenderOption=UNFORMATTED_VALUE`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        const getData = await getRes.json();
+        const values = getData.values || [];
+        let foundRow = -1;
+        for (let i = 1; i < values.length; i++) {
+          if (values[i] && values[i][3] === '__SYSTEM_CHANNELS__') {
+            foundRow = i + 1;
+            break;
+          }
+        }
+
+        const rowValues = ['1970-01-01', 'চ্যানেল', JSON.stringify(cleaned), '__SYSTEM_CHANNELS__', 0];
+        if (foundRow >= 2) {
+          const putRange = sheetRange(title, `A${foundRow}:E${foundRow}`);
+          const putRes = await fetch(
+            `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${putRange}?valueInputOption=RAW`,
+            {
+              method: 'PUT',
+              headers: {
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({ values: [rowValues] })
+            }
+          );
+          const putData = await putRes.json();
+          if (!putRes.ok) throw new Error(putData.error?.message || 'Failed to update channels');
+        } else {
+          const appRange = sheetRange(title, 'A:E');
+          const appRes = await fetch(
+            `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${appRange}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
+            {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({ values: [rowValues] })
+            }
+          );
+          const appData = await appRes.json();
+          if (!appRes.ok) throw new Error(appData.error?.message || 'Failed to save channels');
+        }
+        return res.status(200).json({ status: 'success', channels: cleaned });
+      }
+
       return res.status(400).json({ error: 'Unknown action' });
     }
 

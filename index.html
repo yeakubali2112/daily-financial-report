@@ -648,8 +648,60 @@
         const SHEETS_API_URL = '/api/sheets';
 
         const STORAGE_KEYS = {
-            OPENING_BAL: 'dfr_opening_balance'
+            OPENING_BAL: 'dfr_opening_balance',
+            CHANNELS: 'dfr_channels'
         };
+
+        const DEFAULT_CHANNELS = [
+            'ব্র্যাক ব্যাংক পিএলসি',
+            'সিটি ব্যাংক পিএলসি',
+            'ডাচ-বাংলা ব্যাংক পিএলসি',
+            'ইস্টার্ন ব্যাংক পিএলসি',
+            'ইসলামী ব্যাংক বাংলাদেশ পিএলসি',
+            'সোশ্যাল ইসলামী ব্যাংক পিএলসি',
+            'বিকাশ',
+            'নগদ',
+            'রকেট',
+            'উপায়',
+            'বাংলা কিউআর',
+            'ডেবিট/ক্রেডিট কার্ড',
+            'অফিস খরচ',
+            'অফিস ভাড়া',
+            'স্টাফ বেতন'
+        ];
+
+        let managedChannels = [...DEFAULT_CHANNELS];
+
+        function parseChannelsPayload(raw) {
+            if (!raw) return null;
+            try {
+                const parsed = JSON.parse(raw);
+                if (!Array.isArray(parsed)) return null;
+                const cleaned = parsed.map(x => String(x || '').trim()).filter(Boolean);
+                return cleaned.length > 0 ? cleaned : null;
+            } catch {
+                return null;
+            }
+        }
+
+        function renderChannelDropdown(preferredValue) {
+            const select = document.getElementById('txChannel');
+            if (!select) return;
+            const prevVal = preferredValue !== undefined ? preferredValue : select.value;
+            const list = managedChannels.length > 0 ? managedChannels : DEFAULT_CHANNELS;
+            select.innerHTML = '';
+            list.forEach(ch => {
+                const opt = document.createElement('option');
+                opt.value = ch;
+                opt.textContent = ch;
+                select.appendChild(opt);
+            });
+            if (prevVal && list.includes(prevVal)) {
+                select.value = prevVal;
+            } else if (list.length > 0) {
+                select.value = list[0];
+            }
+        }
 
         const CHANNEL_BADGE_MAP = {
             'ব্র্যাক ব্যাংক পিএলসি': 'bg-orange-100 text-orange-900',
@@ -851,8 +903,18 @@
                     }
                 }
 
+                const channelsRow = rows.find(r => r.channel === '__SYSTEM_CHANNELS__');
+                if (channelsRow) {
+                    const remoteChannels = parseChannelsPayload(channelsRow.party);
+                    if (remoteChannels) {
+                        managedChannels = remoteChannels;
+                        localStorage.setItem(STORAGE_KEYS.CHANNELS, JSON.stringify(managedChannels));
+                        renderChannelDropdown();
+                    }
+                }
+
                 allTransactions = rows
-                    .filter(r => r.channel !== '__SYSTEM_OPENING__' && (r.party || r.amount || r.date))
+                    .filter(r => !String(r.channel || '').startsWith('__SYSTEM_') && (r.party || r.amount || r.date))
                     .map(r => ({
                         id: String(r.rowIndex),
                         rowIndex: Number(r.rowIndex),
@@ -1260,6 +1322,7 @@
             editingTransactionId = null;
             document.getElementById('txModalTitle').textContent = 'নতুন লেনদেন যোগ করুন';
             setSaveBtnState('idle', false);
+            renderChannelDropdown();
             const modal = document.getElementById('transactionModal');
             document.getElementById('txDate').value = document.getElementById('reportDateInput').value || getTodayISO();
             modal.classList.remove('hidden');
@@ -1486,6 +1549,11 @@
             if (savedOpening !== null && !Number.isNaN(parseFloat(savedOpening))) {
                 baseOpeningBalance = parseFloat(savedOpening);
             }
+            const cachedChannels = parseChannelsPayload(localStorage.getItem(STORAGE_KEYS.CHANNELS));
+            if (cachedChannels) {
+                managedChannels = cachedChannels;
+            }
+            renderChannelDropdown();
 
             fetchFromGoogleSheet();
 
